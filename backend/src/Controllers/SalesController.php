@@ -38,6 +38,12 @@ class SalesController extends BaseController
             $data = $request->getBody() ?? [];
             $lead = $this->salesService->createLead($data, $user);
             $this->created($lead, 'Lead created successfully');
+        } catch (\RuntimeException $e) {
+            if ($e->getCode() === 403) {
+                $this->forbidden($e->getMessage());
+                return;
+            }
+            $this->badRequest($e->getMessage());
         } catch (Exception $e) {
             $this->badRequest($e->getMessage());
         }
@@ -46,11 +52,18 @@ class SalesController extends BaseController
     public function updateLeadStatus(Request $request, string $id): void
     {
         try {
+            $user = $request->getUser() ?? [];
             $data = $request->getBody() ?? [];
             $status = $data['status'] ?? 'Contacted';
             $lostReason = $data['lost_reason'] ?? null;
-            $this->salesService->updateLeadStatus((int)$id, $status, $lostReason);
+            $this->salesService->updateLeadStatus((int)$id, $status, $lostReason, $user);
             $this->ok(null, 'Lead status updated');
+        } catch (\RuntimeException $e) {
+            if ($e->getCode() === 403) {
+                $this->forbidden($e->getMessage());
+                return;
+            }
+            $this->badRequest($e->getMessage());
         } catch (Exception $e) {
             $this->badRequest($e->getMessage());
         }
@@ -79,6 +92,12 @@ class SalesController extends BaseController
             $data = $request->getBody() ?? [];
             $visit = $this->salesService->createVisit($data, $user);
             $this->created($visit, 'Field visit recorded with GPS check-in');
+        } catch (\RuntimeException $e) {
+            if ($e->getCode() === 403) {
+                $this->forbidden($e->getMessage());
+                return;
+            }
+            $this->badRequest($e->getMessage());
         } catch (Exception $e) {
             $this->badRequest($e->getMessage());
         }
@@ -104,9 +123,14 @@ class SalesController extends BaseController
     {
         try {
             $id = $request->param('id');
+            $user = $request->getUser() ?? [];
             $quote = $this->salesService->getQuoteById((int)$id);
             if (!$quote) {
                 $this->notFound('Quotation not found');
+                return;
+            }
+            if (!empty($user['id']) && !\App\Services\DataScopeService::canAccessLocationRecord($user, $quote, 'Sales', 'salesperson_id')) {
+                $this->forbidden('Access denied: Quotation is outside your assigned data scope');
                 return;
             }
             $this->ok($quote, 'Quotation fetched successfully');
@@ -135,6 +159,12 @@ class SalesController extends BaseController
             $data = $request->getBody() ?? [];
             $quote = $this->salesService->updateQuote((int)$id, $data, $user);
             $this->ok($quote, 'Quotation updated and re-evaluated against Floor MSP');
+        } catch (\RuntimeException $e) {
+            if ($e->getCode() === 403) {
+                $this->forbidden($e->getMessage());
+                return;
+            }
+            $this->badRequest($e->getMessage());
         } catch (Exception $e) {
             $this->badRequest($e->getMessage());
         }
@@ -169,6 +199,12 @@ class SalesController extends BaseController
             $user = $request->getUser() ?? [];
             $result = $this->salesService->convertQuoteToSO((int)$id, $user);
             $this->ok($result, 'Quotation successfully converted to Sales Order');
+        } catch (\RuntimeException $e) {
+            if ($e->getCode() === 403) {
+                $this->forbidden($e->getMessage());
+                return;
+            }
+            $this->badRequest($e->getMessage());
         } catch (Exception $e) {
             $this->badRequest($e->getMessage());
         }

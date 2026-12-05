@@ -7,12 +7,31 @@ import { useAuthStore } from '@/store/authStore'
 export function DashboardLayout() {
   const { isAuthenticated } = useAuthStore()
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('avo_sidebar_collapsed') === 'true'
+    } catch {
+      return false
+    }
+  })
   const location = useLocation()
 
   // Auto-close mobile sidebar whenever route changes
   useEffect(() => {
     setMobileSidebarOpen(false)
   }, [location.pathname])
+
+  const handleToggleCollapse = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev
+      try {
+        localStorage.setItem('avo_sidebar_collapsed', String(next))
+      } catch {
+        // ignore storage restrictions
+      }
+      return next
+    })
+  }
 
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />
@@ -29,15 +48,21 @@ export function DashboardLayout() {
         />
       )}
 
-      {/* Sidebar (Desktop static, Mobile slide-over drawer) */}
+      {/* Sidebar (Desktop static/collapsible, Mobile slide-over drawer) */}
       <Sidebar
         isOpen={mobileSidebarOpen}
         onClose={() => setMobileSidebarOpen(false)}
+        isCollapsed={sidebarCollapsed}
+        onToggleCollapse={handleToggleCollapse}
       />
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
-        <Navbar onToggleMenu={() => setMobileSidebarOpen((prev) => !prev)} />
+        <Navbar
+          onToggleMenu={() => setMobileSidebarOpen((prev) => !prev)}
+          isSidebarCollapsed={sidebarCollapsed}
+          onToggleCollapse={handleToggleCollapse}
+        />
         <main className="flex-1 p-3 sm:p-4 md:p-6 overflow-y-auto">
           <Outlet />
         </main>

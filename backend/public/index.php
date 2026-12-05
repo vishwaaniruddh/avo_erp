@@ -95,6 +95,10 @@ $router->get('/api/identity/roles', [IdentityController::class, 'getRoles'], $au
 $router->get('/api/identity/matrix', [IdentityController::class, 'getMatrix'], $authAndRbac);
 $router->put('/api/identity/matrix/role/{role}', [IdentityController::class, 'bulkUpdateRole'], $authAndRbac);
 $router->put('/api/identity/matrix/{id}', [IdentityController::class, 'updateMatrix'], $authAndRbac);
+$router->get('/api/identity/my-scope', [IdentityController::class, 'getMyScope'], $authAndRbac);
+$router->get('/api/identity/scopes', [IdentityController::class, 'getScopeSummaries'], $authAndRbac);
+$router->get('/api/identity/users/{id}/scope', [IdentityController::class, 'getUserScope'], $authAndRbac);
+$router->put('/api/identity/users/{id}/scope', [IdentityController::class, 'updateUserScope'], $authAndRbac);
 $router->get('/api/users', [IdentityController::class, 'getUsers'], $authAndRbac);
 $router->post('/api/users', [IdentityController::class, 'createUser'], $authAndRbac);
 $router->put('/api/users/{id}', [IdentityController::class, 'updateUser'], $authAndRbac);
@@ -138,6 +142,23 @@ $router->get('/api/masters/couriers', [MasterController::class, 'getCouriers'], 
 $router->post('/api/masters/couriers', [MasterController::class, 'createCourier'], $authAndRbac);
 $router->put('/api/masters/couriers/{id}', [MasterController::class, 'updateCourier'], $authAndRbac);
 $router->delete('/api/masters/couriers/{id}', [MasterController::class, 'deleteCourier'], $authAndRbac);
+
+// Postal Divisions, Pincodes Lookup & Post Offices (165k+ Geo Master Directory)
+$router->get('/api/masters/divisions', [MasterController::class, 'getDivisions'], $authAndRbac);
+$router->post('/api/masters/divisions', [MasterController::class, 'createDivision'], $authAndRbac);
+$router->put('/api/masters/divisions/{id}', [MasterController::class, 'updateDivision'], $authAndRbac);
+$router->delete('/api/masters/divisions/{id}', [MasterController::class, 'deleteDivision'], $authAndRbac);
+
+$router->get('/api/masters/pincodes/lookup', [MasterController::class, 'lookupPincode'], $authAndRbac);
+$router->get('/api/masters/pincodes', [MasterController::class, 'getPincodes'], $authAndRbac);
+$router->post('/api/masters/pincodes', [MasterController::class, 'createPincode'], $authAndRbac);
+$router->put('/api/masters/pincodes/{id}', [MasterController::class, 'updatePincode'], $authAndRbac);
+$router->delete('/api/masters/pincodes/{id}', [MasterController::class, 'deletePincode'], $authAndRbac);
+
+$router->get('/api/masters/post-offices', [MasterController::class, 'getPostOffices'], $authAndRbac);
+$router->post('/api/masters/post-offices', [MasterController::class, 'createPostOffice'], $authAndRbac);
+$router->put('/api/masters/post-offices/{id}', [MasterController::class, 'updatePostOffice'], $authAndRbac);
+$router->delete('/api/masters/post-offices/{id}', [MasterController::class, 'deletePostOffice'], $authAndRbac);
 
 // Module 06 / 09: Sales, Marketing, Tender & Bid Platform
 $router->get('/api/sales/leads', [SalesController::class, 'getLeads'], $authAndRbac);

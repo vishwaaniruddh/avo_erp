@@ -512,7 +512,7 @@ CREATE TABLE IF NOT EXISTS email_settings (
     reply_to_address VARCHAR(255) NULL,
     is_active TINYINT(1) NOT NULL DEFAULT 1,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    updated_at {$timeUpdated}
 );
 
 CREATE TABLE IF NOT EXISTS email_templates (
@@ -525,7 +525,7 @@ CREATE TABLE IF NOT EXISTS email_templates (
     category VARCHAR(50) NOT NULL DEFAULT 'General',
     is_active TINYINT(1) NOT NULL DEFAULT 1,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    updated_at {$timeUpdated}
 );
 
 CREATE TABLE IF NOT EXISTS countries (
@@ -536,7 +536,7 @@ CREATE TABLE IF NOT EXISTS countries (
     currency_code VARCHAR(10) NOT NULL DEFAULT 'INR',
     status VARCHAR(20) NOT NULL DEFAULT 'active',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    updated_at {$timeUpdated}
 );
 
 CREATE TABLE IF NOT EXISTS states (
@@ -544,10 +544,12 @@ CREATE TABLE IF NOT EXISTS states (
     country_id INT NOT NULL,
     state_name VARCHAR(100) NOT NULL,
     state_code VARCHAR(10) NULL,
+    zone_id INT NULL,
+    postal_circle VARCHAR(100) NULL,
     status VARCHAR(20) NOT NULL DEFAULT 'active',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    UNIQUE KEY uk_country_state (country_id, state_name)
+    updated_at {$timeUpdated},
+    UNIQUE (country_id, state_name)
 );
 
 CREATE TABLE IF NOT EXISTS cities (
@@ -556,10 +558,14 @@ CREATE TABLE IF NOT EXISTS cities (
     city_name VARCHAR(100) NOT NULL,
     pincode_prefix VARCHAR(10) NULL,
     tier VARCHAR(20) NOT NULL DEFAULT 'Tier-2',
+    postal_region VARCHAR(100) NULL,
+    latitude DECIMAL(10,7) NULL,
+    longitude DECIMAL(10,7) NULL,
+    is_district TINYINT(1) NOT NULL DEFAULT 0,
     status VARCHAR(20) NOT NULL DEFAULT 'active',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    UNIQUE KEY uk_state_city (state_id, city_name)
+    updated_at {$timeUpdated},
+    UNIQUE (state_id, city_name)
 );
 
 CREATE TABLE IF NOT EXISTS zones (
@@ -570,7 +576,75 @@ CREATE TABLE IF NOT EXISTS zones (
     description VARCHAR(255) NULL,
     status VARCHAR(20) NOT NULL DEFAULT 'active',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    updated_at {$timeUpdated}
+);
+
+CREATE TABLE IF NOT EXISTS postal_divisions (
+    id {$pk},
+    country_id INT NOT NULL,
+    state_id INT NULL,
+    zone_id INT NULL,
+    circle_name VARCHAR(100) NOT NULL,
+    region_name VARCHAR(100) NULL,
+    division_name VARCHAR(120) NOT NULL,
+    is_aps_defense TINYINT(1) NOT NULL DEFAULT 0,
+    status VARCHAR(20) NOT NULL DEFAULT 'active',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at {$timeUpdated},
+    UNIQUE (circle_name, division_name)
+);
+
+CREATE TABLE IF NOT EXISTS pincode_masters (
+    id {$pk},
+    pincode VARCHAR(10) NOT NULL UNIQUE,
+    country_id INT NOT NULL,
+    state_id INT NULL,
+    city_id INT NULL,
+    zone_id INT NULL,
+    division_id INT NULL,
+    circle_name VARCHAR(100) NOT NULL,
+    region_name VARCHAR(100) NULL,
+    division_name VARCHAR(120) NULL,
+    district_name VARCHAR(120) NULL,
+    state_name VARCHAR(100) NULL,
+    primary_office VARCHAR(150) NULL,
+    primary_office_type VARCHAR(10) NULL,
+    delivery_available TINYINT(1) NOT NULL DEFAULT 1,
+    office_count INT NOT NULL DEFAULT 1,
+    latitude DECIMAL(10,7) NULL,
+    longitude DECIMAL(10,7) NULL,
+    is_geo_verified TINYINT(1) NOT NULL DEFAULT 0,
+    is_aps_defense TINYINT(1) NOT NULL DEFAULT 0,
+    status VARCHAR(20) NOT NULL DEFAULT 'active',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at {$timeUpdated}
+);
+
+CREATE TABLE IF NOT EXISTS post_offices (
+    id {$pk},
+    pincode_id INT NULL,
+    pincode VARCHAR(10) NOT NULL,
+    office_name VARCHAR(150) NOT NULL,
+    office_type VARCHAR(10) NOT NULL DEFAULT 'BO',
+    delivery_status VARCHAR(20) NOT NULL DEFAULT 'Delivery',
+    division_id INT NULL,
+    division_name VARCHAR(120) NOT NULL,
+    region_name VARCHAR(100) NULL,
+    circle_name VARCHAR(100) NOT NULL,
+    district_name VARCHAR(120) NULL,
+    state_name VARCHAR(100) NULL,
+    state_id INT NULL,
+    city_id INT NULL,
+    zone_id INT NULL,
+    latitude DECIMAL(10,7) NULL,
+    longitude DECIMAL(10,7) NULL,
+    raw_latitude VARCHAR(30) NULL,
+    raw_longitude VARCHAR(30) NULL,
+    is_geo_verified TINYINT(1) NOT NULL DEFAULT 0,
+    is_aps_defense TINYINT(1) NOT NULL DEFAULT 0,
+    status VARCHAR(20) NOT NULL DEFAULT 'active',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at {$timeUpdated}
 );
 
 CREATE TABLE IF NOT EXISTS couriers (
@@ -583,7 +657,20 @@ CREATE TABLE IF NOT EXISTS couriers (
     contact_email VARCHAR(100) NULL,
     status VARCHAR(20) NOT NULL DEFAULT 'active',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    updated_at {$timeUpdated}
+);
+
+CREATE TABLE IF NOT EXISTS user_data_scopes (
+    id {$pk},
+    user_id INT NOT NULL,
+    module_key VARCHAR(40) NOT NULL DEFAULT 'ALL',
+    scope_mode VARCHAR(30) NOT NULL DEFAULT 'global',
+    zone_id INT NULL,
+    state_id INT NULL,
+    city_id INT NULL,
+    created_by_id INT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at {$timeUpdated}
 );
 SQL;
 
@@ -594,5 +681,77 @@ SQL;
                 $pdo->exec($stmt);
             }
         }
+
+        self::ensureGeoMasterColumnsAndIndexes($pdo, $driver);
+    }
+
+    private static function getTableColumns(PDO $pdo, string $driver, string $table): array
+    {
+        if ($driver === 'sqlite') {
+            $rows = $pdo->query("PRAGMA table_info({$table})")->fetchAll(PDO::FETCH_ASSOC);
+            return array_column($rows, 'name');
+        }
+        $rows = $pdo->query("SHOW COLUMNS FROM `{$table}`")->fetchAll(PDO::FETCH_ASSOC);
+        return array_column($rows, 'Field');
+    }
+
+    private static function ensureColumn(PDO $pdo, string $driver, string $table, string $column, string $definition): void
+    {
+        $cols = self::getTableColumns($pdo, $driver, $table);
+        if (!in_array($column, $cols, true)) {
+            $pdo->exec("ALTER TABLE `{$table}` ADD COLUMN `{$column}` {$definition}");
+        }
+    }
+
+    private static function ensureIndex(PDO $pdo, string $driver, string $table, string $indexName, string $columns): void
+    {
+        if ($driver === 'sqlite') {
+            $pdo->exec("CREATE INDEX IF NOT EXISTS {$indexName} ON {$table} ({$columns})");
+            return;
+        }
+        $stmt = $pdo->prepare("SHOW INDEX FROM `{$table}` WHERE Key_name = ?");
+        $stmt->execute([$indexName]);
+        if (!$stmt->fetch()) {
+            $pdo->exec("CREATE INDEX `{$indexName}` ON `{$table}` ({$columns})");
+        }
+    }
+
+    private static function ensureGeoMasterColumnsAndIndexes(PDO $pdo, string $driver): void
+    {
+        self::ensureColumn($pdo, $driver, 'states', 'zone_id', 'INT NULL');
+        self::ensureColumn($pdo, $driver, 'states', 'postal_circle', 'VARCHAR(100) NULL');
+
+        self::ensureColumn($pdo, $driver, 'cities', 'postal_region', 'VARCHAR(100) NULL');
+        self::ensureColumn($pdo, $driver, 'cities', 'latitude', 'DECIMAL(10,7) NULL');
+        self::ensureColumn($pdo, $driver, 'cities', 'longitude', 'DECIMAL(10,7) NULL');
+        self::ensureColumn($pdo, $driver, 'cities', 'is_district', 'TINYINT(1) NOT NULL DEFAULT 0');
+
+        self::ensureIndex($pdo, $driver, 'pincode_masters', 'idx_pm_state', 'state_id');
+        self::ensureIndex($pdo, $driver, 'pincode_masters', 'idx_pm_city', 'city_id');
+        self::ensureIndex($pdo, $driver, 'pincode_masters', 'idx_pm_zone', 'zone_id');
+        self::ensureIndex($pdo, $driver, 'pincode_masters', 'idx_pm_division', 'division_id');
+        self::ensureIndex($pdo, $driver, 'pincode_masters', 'idx_pm_district', 'district_name');
+
+        self::ensureIndex($pdo, $driver, 'post_offices', 'idx_po_pincode', 'pincode');
+        self::ensureIndex($pdo, $driver, 'post_offices', 'idx_po_pincode_id', 'pincode_id');
+        self::ensureIndex($pdo, $driver, 'post_offices', 'idx_po_state', 'state_id');
+        self::ensureIndex($pdo, $driver, 'post_offices', 'idx_po_city', 'city_id');
+        self::ensureIndex($pdo, $driver, 'post_offices', 'idx_po_division', 'division_id');
+        self::ensureIndex($pdo, $driver, 'post_offices', 'idx_po_office_name', 'office_name');
+        self::ensureIndex($pdo, $driver, 'post_offices', 'idx_po_type_delivery', 'office_type, delivery_status');
+
+        self::ensureColumn($pdo, $driver, 'customers', 'pincode', 'VARCHAR(10) NULL');
+        self::ensureColumn($pdo, $driver, 'customers', 'zone_id', 'INT NULL');
+        self::ensureColumn($pdo, $driver, 'customers', 'state_id', 'INT NULL');
+        self::ensureColumn($pdo, $driver, 'customers', 'city_id', 'INT NULL');
+
+        self::ensureColumn($pdo, $driver, 'sales_leads', 'zone_id', 'INT NULL');
+        self::ensureColumn($pdo, $driver, 'sales_leads', 'state_id', 'INT NULL');
+        self::ensureColumn($pdo, $driver, 'sales_leads', 'city_id', 'INT NULL');
+
+        self::ensureIndex($pdo, $driver, 'user_data_scopes', 'idx_uds_user_module', 'user_id, module_key');
+        self::ensureIndex($pdo, $driver, 'user_data_scopes', 'idx_uds_zone', 'zone_id');
+        self::ensureIndex($pdo, $driver, 'user_data_scopes', 'idx_uds_state', 'state_id');
+        self::ensureIndex($pdo, $driver, 'user_data_scopes', 'idx_uds_city', 'city_id');
     }
 }

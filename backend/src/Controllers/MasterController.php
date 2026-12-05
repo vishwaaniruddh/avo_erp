@@ -295,4 +295,184 @@ class MasterController extends BaseController
             $this->serverError('Failed to delete courier', $e->getMessage());
         }
     }
+
+    // -------------------------------------------------------------------------
+    // POSTAL DIVISIONS
+    // -------------------------------------------------------------------------
+
+    public function getDivisions(Request $request): void
+    {
+        try {
+            $data = $this->masterService->getDivisions($request->getQueryParams());
+            $this->ok($data, 'Postal divisions retrieved');
+        } catch (Exception $e) {
+            $this->serverError($e->getMessage());
+        }
+    }
+
+    public function createDivision(Request $request): void
+    {
+        $actor = $request->getUser() ?? [];
+        try {
+            $res = $this->masterService->createDivision($request->input(), $actor);
+            $this->created($res, 'Postal division created successfully');
+        } catch (InvalidArgumentException $e) {
+            $this->unprocessable($e->getMessage());
+        } catch (Exception $e) {
+            $this->serverError('Failed to create division', $e->getMessage());
+        }
+    }
+
+    public function updateDivision(Request $request): void
+    {
+        $id = (int)$request->param('id');
+        $actor = $request->getUser() ?? [];
+        try {
+            $res = $this->masterService->updateDivision($id, $request->input(), $actor);
+            $this->ok($res, 'Postal division updated successfully');
+        } catch (InvalidArgumentException $e) {
+            $this->unprocessable($e->getMessage());
+        } catch (Exception $e) {
+            $this->serverError('Failed to update division', $e->getMessage());
+        }
+    }
+
+    public function deleteDivision(Request $request): void
+    {
+        $id = (int)$request->param('id');
+        $actor = $request->getUser() ?? [];
+        try {
+            $this->masterService->deleteDivision($id, $actor);
+            $this->ok(null, 'Postal division deleted');
+        } catch (InvalidArgumentException $e) {
+            $this->unprocessable($e->getMessage());
+        } catch (Exception $e) {
+            $this->serverError('Failed to delete division', $e->getMessage());
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // PINCODES & LOOKUP
+    // -------------------------------------------------------------------------
+
+    public function lookupPincode(Request $request): void
+    {
+        try {
+            $pin = (string)($request->getQueryParams()['pincode'] ?? '');
+            $data = $this->masterService->lookupPincode($pin);
+            if (!$data) {
+                $this->notFound("PIN code '{$pin}' not found");
+                return;
+            }
+            $this->ok($data, 'PIN code details retrieved');
+        } catch (Exception $e) {
+            $this->serverError($e->getMessage());
+        }
+    }
+
+    public function getPincodes(Request $request): void
+    {
+        try {
+            $data = $this->masterService->getPincodes($request->getQueryParams());
+            $this->ok($data, 'Pincodes retrieved');
+        } catch (Exception $e) {
+            $this->serverError($e->getMessage());
+        }
+    }
+
+    public function createPincode(Request $request): void
+    {
+        $actor = $request->getUser() ?? [];
+        try {
+            $res = $this->masterService->createPincode($request->input(), $actor);
+            $this->created($res, 'Pincode created successfully');
+        } catch (InvalidArgumentException $e) {
+            $this->unprocessable($e->getMessage());
+        } catch (Exception $e) {
+            $this->serverError('Failed to create pincode', $e->getMessage());
+        }
+    }
+
+    public function updatePincode(Request $request): void
+    {
+        $id = (int)$request->param('id');
+        $actor = $request->getUser() ?? [];
+        try {
+            $res = $this->masterService->updatePincode($id, $request->input(), $actor);
+            $this->ok($res, 'Pincode updated successfully');
+        } catch (InvalidArgumentException $e) {
+            $this->unprocessable($e->getMessage());
+        } catch (Exception $e) {
+            $this->serverError('Failed to update pincode', $e->getMessage());
+        }
+    }
+
+    public function deletePincode(Request $request): void
+    {
+        $id = (int)$request->param('id');
+        $actor = $request->getUser() ?? [];
+        try {
+            $this->masterService->deletePincode($id, $actor);
+            $this->ok(null, 'Pincode deleted');
+        } catch (InvalidArgumentException $e) {
+            $this->unprocessable($e->getMessage());
+        } catch (Exception $e) {
+            $this->serverError('Failed to delete pincode', $e->getMessage());
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // POST OFFICES / LOCALITIES
+    // -------------------------------------------------------------------------
+
+    public function getPostOffices(Request $request): void
+    {
+        try {
+            $data = $this->masterService->getPostOffices($request->getQueryParams());
+            $this->ok($data, 'Post offices retrieved');
+        } catch (Exception $e) {
+            $this->serverError($e->getMessage());
+        }
+    }
+
+    public function createPostOffice(Request $request): void
+    {
+        $actor = $request->getUser() ?? [];
+        try {
+            $res = $this->masterService->createPostOffice($request->input(), $actor);
+            $this->created($res, 'Post office created successfully');
+        } catch (InvalidArgumentException $e) {
+            $this->unprocessable($e->getMessage());
+        } catch (Exception $e) {
+            $this->serverError('Failed to create post office', $e->getMessage());
+        }
+    }
+
+    public function updatePostOffice(Request $request): void
+    {
+        $id = (int)$request->param('id');
+        $actor = $request->getUser() ?? [];
+        try {
+            $res = $this->masterService->updatePostOffice($id, $request->input(), $actor);
+            $this->ok($res, 'Post office updated successfully');
+        } catch (InvalidArgumentException $e) {
+            $this->unprocessable($e->getMessage());
+        } catch (Exception $e) {
+            $this->serverError('Failed to update post office', $e->getMessage());
+        }
+    }
+
+    public function deletePostOffice(Request $request): void
+    {
+        $id = (int)$request->param('id');
+        $actor = $request->getUser() ?? [];
+        try {
+            $this->masterService->deletePostOffice($id, $actor);
+            $this->ok(null, 'Post office deleted');
+        } catch (InvalidArgumentException $e) {
+            $this->unprocessable($e->getMessage());
+        } catch (Exception $e) {
+            $this->serverError('Failed to delete post office', $e->getMessage());
+        }
+    }
 }

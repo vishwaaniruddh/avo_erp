@@ -30,11 +30,15 @@ class SalesService
                 WHERE 1=1";
         $params = [];
 
-        // Scope check: 'own' scope restricts L1 sales reps to only their assigned leads
-        if (($user['scope'] ?? 'own') === 'own' && ($user['level'] ?? 'L1') === 'L1' && ($user['role_type'] ?? '') === 'Sales') {
-            $sql .= " AND l.assigned_to_user_id = ?";
-            $params[] = $user['id'];
-        }
+        DataScopeService::applyScopeSql($sql, $params, $user, 'Sales', [
+            'owner' => 'l.assigned_to_user_id',
+            'zone_id' => 'l.zone_id',
+            'state_id' => 'l.state_id',
+            'city_id' => 'l.city_id',
+            'zone_name' => 'l.region',
+            'state_name' => 'l.state',
+            'city_name' => 'l.city',
+        ]);
 
         if (!empty($filters['status'])) {
             $sql .= " AND l.status = ?";
@@ -90,14 +94,31 @@ class SalesService
         $nextSeq = str_pad((int)$cntStmt->fetchColumn() + 1, 4, '0', STR_PAD_LEFT);
         $leadNumber = "LD-{$year}-{$nextSeq}";
 
-        $assignedTo = !empty($data['assigned_to_user_id']) ? (int)$data['assigned_to_user_id'] : $user['id'];
+        $assignedTo = !empty($data['assigned_to_user_id']) ? (int)$data['assigned_to_user_id'] : ($user['id'] ?? null);
+        $geo = $this->resolveLeadGeo($data);
+
+        if (!empty($user['id'])) {
+            $candidate = [
+                'zone_id' => $geo['zone_id'],
+                'state_id' => $geo['state_id'],
+                'city_id' => $geo['city_id'],
+                'city' => $geo['city'],
+                'state' => $geo['state'],
+                'region' => $geo['region'],
+                'assigned_to_user_id' => $assignedTo,
+            ];
+            if (!DataScopeService::canAccessLocationRecord($user, $candidate, 'Sales', 'assigned_to_user_id')) {
+                throw new \RuntimeException("Access denied: Lead territory is outside your assigned data scope.", 403);
+            }
+        }
 
         $stmt = $this->pdo->prepare("
             INSERT INTO sales_leads (
                 lead_number, company_name, contact_person, contact_email, contact_phone,
-                city, state, region, sale_type, product_class, estimated_value,
+                city, state, region, zone_id, state_id, city_id,
+                sale_type, product_class, estimated_value,
                 source, assigned_to_user_id, status
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ");
 
         $stmt->execute([
@@ -106,9 +127,12 @@ class SalesService
             $data['contact_person'] ?? '',
             $data['contact_email'] ?? null,
             $data['contact_phone'] ?? '',
-            $data['city'] ?? 'Delhi',
-            $data['state'] ?? 'Delhi',
-            $data['region'] ?? 'North',
+            $geo['city'],
+            $geo['state'],
+            $geo['region'],
+            $geo['zone_id'],
+            $geo['state_id'],
+            $geo['city_id'],
             $data['sale_type'] ?? 'End_Customer',
             $data['product_class'] ?? 'Online UPS',
             (float)($data['estimated_value'] ?? 0.00),
@@ -134,8 +158,18 @@ class SalesService
         return $row ?: null;
     }
 
-    public function updateLeadStatus(int $id, string $status, ?string $lostReason = null): bool
+    public function updateLeadStatus(int $id, string $status, ?string $lostReason = null, ?array $user = null): bool
     {
+        if ($user !== null && !empty($user['id'])) {
+            $lead = $this->getLeadById($id);
+            if (!$lead) {
+                throw new \InvalidArgumentException("Lead #{$id} not found.");
+            }
+            if (!DataScopeService::canAccessLocationRecord($user, $lead, 'Sales', 'assigned_to_user_id')) {
+                throw new \RuntimeException("Access denied: Lead is outside your assigned data scope.", 403);
+            }
+        }
+
         $stmt = $this->pdo->prepare("
             UPDATE sales_leads
             SET status = ?, lost_reason = ?
@@ -144,22 +178,150 @@ class SalesService
         return $stmt->execute([$status, $lostReason, $id]);
     }
 
+    private function resolveLeadGeo(array $data): array
+    {
+        $zoneId = !empty($data['zone_id']) ? (int)$data['zone_id'] : null;
+        $stateId = !empty($data['state_id']) ? (int)$data['state_id'] : null;
+        $cityId = !empty($data['city_id']) ? (int)$data['city_id'] : null;
+
+        $city = trim((string)($data['city'] ?? ''));
+        $state = trim((string)($data['state'] ?? ''));
+        $region = trim((string)($data['region'] ?? ''));
+
+        if ($cityId !== null) {
+            $stmt = $this->pdo->prepare("
+                SELECT c.id AS city_id, c.city_name, s.id AS state_id, s.state_name, z.id AS zone_id, z.zone_name
+                FROM cities c
+                LEFT JOIN states s ON c.state_id = s.id
+                LEFT JOIN zones z ON s.zone_id = z.id
+                WHERE c.id = ?
+                LIMIT 1
+            ");
+            $stmt->execute([$cityId]);
+            $row = $stmt->fetch(PDO::FETCH_ASSOC);
+            if ($row) {
+                if ($city === '') $city = (string)$row['city_name'];
+                $stateId = $row['state_id'] ? (int)$row['state_id'] : $stateId;
+                if ($state === '' && !empty($row['state_name'])) $state = (string)$row['state_name'];
+                $zoneId = $row['zone_id'] ? (int)$row['zone_id'] : $zoneId;
+                if ($region === '' && !empty($row['zone_name'])) $region = (string)$row['zone_name'];
+            }
+        } elseif ($city !== '') {
+            if ($state !== '') {
+                $stmt = $this->pdo->prepare("
+                    SELECT c.id AS city_id, c.city_name, s.id AS state_id, s.state_name, z.id AS zone_id, z.zone_name
+                    FROM cities c
+                    LEFT JOIN states s ON c.state_id = s.id
+                    LEFT JOIN zones z ON s.zone_id = z.id
+                    WHERE LOWER(TRIM(c.city_name)) = LOWER(?) AND LOWER(TRIM(s.state_name)) = LOWER(?)
+                    LIMIT 1
+                ");
+                $stmt->execute([$city, $state]);
+                $row = $stmt->fetch(PDO::FETCH_ASSOC);
+            } else {
+                $row = false;
+            }
+            if (!$row) {
+                $stmt = $this->pdo->prepare("
+                    SELECT c.id AS city_id, c.city_name, s.id AS state_id, s.state_name, z.id AS zone_id, z.zone_name
+                    FROM cities c
+                    LEFT JOIN states s ON c.state_id = s.id
+                    LEFT JOIN zones z ON s.zone_id = z.id
+                    WHERE LOWER(TRIM(c.city_name)) = LOWER(?)
+                    LIMIT 1
+                ");
+                $stmt->execute([$city]);
+                $row = $stmt->fetch(PDO::FETCH_ASSOC);
+            }
+            if ($row) {
+                $cityId = (int)$row['city_id'];
+                $stateId = $row['state_id'] ? (int)$row['state_id'] : $stateId;
+                if ($state === '' && !empty($row['state_name'])) $state = (string)$row['state_name'];
+                $zoneId = $row['zone_id'] ? (int)$row['zone_id'] : $zoneId;
+                if ($region === '' && !empty($row['zone_name'])) $region = (string)$row['zone_name'];
+            }
+        }
+
+        if ($stateId !== null && $zoneId === null) {
+            $stmt = $this->pdo->prepare("
+                SELECT s.id AS state_id, s.state_name, z.id AS zone_id, z.zone_name
+                FROM states s
+                LEFT JOIN zones z ON s.zone_id = z.id
+                WHERE s.id = ?
+                LIMIT 1
+            ");
+            $stmt->execute([$stateId]);
+            $row = $stmt->fetch(PDO::FETCH_ASSOC);
+            if ($row) {
+                if ($state === '' && !empty($row['state_name'])) $state = (string)$row['state_name'];
+                $zoneId = $row['zone_id'] ? (int)$row['zone_id'] : null;
+                if ($region === '' && !empty($row['zone_name'])) $region = (string)$row['zone_name'];
+            }
+        } elseif ($stateId === null && $state !== '') {
+            $stmt = $this->pdo->prepare("
+                SELECT s.id AS state_id, s.state_name, z.id AS zone_id, z.zone_name
+                FROM states s
+                LEFT JOIN zones z ON s.zone_id = z.id
+                WHERE LOWER(TRIM(s.state_name)) = LOWER(?)
+                LIMIT 1
+            ");
+            $stmt->execute([$state]);
+            $row = $stmt->fetch(PDO::FETCH_ASSOC);
+            if ($row) {
+                $stateId = (int)$row['state_id'];
+                if ($zoneId === null && !empty($row['zone_id'])) $zoneId = (int)$row['zone_id'];
+                if ($region === '' && !empty($row['zone_name'])) $region = (string)$row['zone_name'];
+            }
+        }
+
+        if ($zoneId === null && $region !== '') {
+            $stmt = $this->pdo->prepare("
+                SELECT id, zone_name
+                FROM zones
+                WHERE LOWER(TRIM(zone_name)) IN (LOWER(?), LOWER(?))
+                LIMIT 1
+            ");
+            $stmt->execute([$region, $region . ' Zone']);
+            $row = $stmt->fetch(PDO::FETCH_ASSOC);
+            if ($row) {
+                $zoneId = (int)$row['id'];
+            }
+        }
+
+        return [
+            'city' => $city !== '' ? $city : 'Delhi',
+            'state' => $state !== '' ? $state : 'Delhi',
+            'region' => $region !== '' ? $region : 'North',
+            'zone_id' => $zoneId,
+            'state_id' => $stateId,
+            'city_id' => $cityId,
+        ];
+    }
+
     // =========================================================================
     // 2. SALES FIELD VISITS (WITH GPS COORDINATES)
     // =========================================================================
 
     public function getVisits(array $filters, array $user): array
     {
-        $sql = "SELECT v.*, u.name AS salesperson_name
+        $sql = "SELECT v.*, u.name AS salesperson_name,
+                       l.city AS lead_city, l.state AS lead_state, l.region AS lead_region,
+                       l.zone_id AS lead_zone_id, l.state_id AS lead_state_id, l.city_id AS lead_city_id
                 FROM sales_visits v
                 LEFT JOIN users u ON v.salesperson_id = u.id
+                LEFT JOIN sales_leads l ON v.lead_id = l.id
                 WHERE 1=1";
         $params = [];
 
-        if (($user['scope'] ?? 'own') === 'own' && ($user['level'] ?? 'L1') === 'L1' && ($user['role_type'] ?? '') === 'Sales') {
-            $sql .= " AND v.salesperson_id = ?";
-            $params[] = $user['id'];
-        }
+        DataScopeService::applyScopeSql($sql, $params, $user, 'Sales', [
+            'owner' => 'v.salesperson_id',
+            'zone_id' => 'l.zone_id',
+            'state_id' => 'l.state_id',
+            'city_id' => 'l.city_id',
+            'zone_name' => 'l.region',
+            'state_name' => 'l.state',
+            'city_name' => 'l.city',
+        ]);
 
         $sql .= " ORDER BY v.visit_date DESC, v.check_in_time DESC";
 
@@ -170,6 +332,13 @@ class SalesService
 
     public function createVisit(array $data, array $user): array
     {
+        $leadId = !empty($data['lead_id']) ? (int)$data['lead_id'] : null;
+        if ($leadId !== null && !empty($user['id'])) {
+            $lead = $this->getLeadById($leadId);
+            if ($lead && !DataScopeService::canAccessLocationRecord($user, $lead, 'Sales', 'assigned_to_user_id')) {
+                throw new \RuntimeException("Access denied: Linked lead is outside your assigned data scope.", 403);
+            }
+        }
         $stmt = $this->pdo->prepare("
             INSERT INTO sales_visits (
                 lead_id, customer_name, salesperson_id, visit_date,
@@ -217,10 +386,15 @@ class SalesService
                 WHERE 1=1";
         $params = [];
 
-        if (($user['scope'] ?? 'own') === 'own' && ($user['level'] ?? 'L1') === 'L1' && ($user['role_type'] ?? '') === 'Sales') {
-            $sql .= " AND q.salesperson_id = ?";
-            $params[] = $user['id'];
-        }
+        DataScopeService::applyScopeSql($sql, $params, $user, 'Sales', [
+            'owner' => 'q.salesperson_id',
+            'zone_id' => 'l.zone_id',
+            'state_id' => 'l.state_id',
+            'city_id' => 'l.city_id',
+            'zone_name' => 'l.region',
+            'state_name' => 'l.state',
+            'city_name' => 'l.city',
+        ]);
 
         if (!empty($filters['approval_status'])) {
             $sql .= " AND q.approval_status = ?";
@@ -389,6 +563,9 @@ class SalesService
         if (!$existing) {
             throw new Exception("Quotation #{$id} not found.");
         }
+        if (!empty($user['id']) && !DataScopeService::canAccessLocationRecord($user, $existing, 'Sales', 'salesperson_id')) {
+            throw new \RuntimeException("Access denied: Quotation is outside your assigned data scope.", 403);
+        }
 
         $items = $data['items'] ?? [];
         if (empty($items)) {
@@ -540,6 +717,7 @@ class SalesService
         $stmt = $this->pdo->prepare("
             SELECT q.*, u.name AS salesperson_name, approver.name AS approved_by_name,
                    l.lead_number, l.company_name AS lead_company_name,
+                   l.city, l.state, l.region, l.zone_id, l.state_id, l.city_id,
                    COALESCE(q.contact_person, l.contact_person) AS contact_person,
                    COALESCE(q.contact_phone, l.contact_phone) AS contact_phone,
                    COALESCE(q.contact_email, l.contact_email) AS contact_email
@@ -577,6 +755,9 @@ class SalesService
         $quote = $this->getQuoteById($id);
         if (!$quote) {
             throw new Exception("Quotation not found.");
+        }
+        if (!empty($user['id']) && !DataScopeService::canAccessLocationRecord($user, $quote, 'Sales', 'salesperson_id')) {
+            throw new \RuntimeException("Access denied: Quotation is outside your assigned data scope.", 403);
         }
 
         if (!empty($quote['converted_order_number'])) {

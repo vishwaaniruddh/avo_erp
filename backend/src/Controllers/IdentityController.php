@@ -86,5 +86,51 @@ class IdentityController extends BaseController
         $res = IdentityService::bulkUpdateRole($role, $preset, $actor);
         $this->ok($res, "Permissions for role '{$role}' updated to preset '{$preset}'");
     }
+
+    public function getMyScope(Request $request): void
+    {
+        $user = $request->getUser();
+        if (!$user) {
+            $this->unauthorized('Unauthenticated');
+            return;
+        }
+        $moduleKey = (string) ($request->query('module_key', 'ALL') ?? 'ALL');
+        $scope = \App\Services\DataScopeService::resolveEffectiveScope($user, $moduleKey);
+        $this->ok($scope, 'Effective data scope retrieved');
+    }
+
+    public function getScopeSummaries(Request $request): void
+    {
+        $summaries = \App\Services\DataScopeService::getAllUsersScopeSummaries();
+        $this->ok($summaries, 'User data scope summaries retrieved');
+    }
+
+    public function getUserScope(Request $request): void
+    {
+        $id = (int) $request->param('id');
+        $moduleKey = (string) ($request->query('module_key', 'ALL') ?? 'ALL');
+        try {
+            $config = \App\Services\DataScopeService::getUserScopeConfig($id, $moduleKey);
+            $this->ok($config, 'User data scope retrieved');
+        } catch (\InvalidArgumentException $e) {
+            $this->notFound($e->getMessage());
+        }
+    }
+
+    public function updateUserScope(Request $request): void
+    {
+        $id = (int) $request->param('id');
+        $actor = $request->getUser() ?? [];
+        try {
+            $config = \App\Services\DataScopeService::saveUserScopeConfig($id, $request->input(), $actor);
+            $this->ok($config, 'User data scope updated');
+        } catch (\InvalidArgumentException $e) {
+            if (str_contains($e->getMessage(), 'not found')) {
+                $this->notFound($e->getMessage());
+                return;
+            }
+            $this->badRequest($e->getMessage());
+        }
+    }
 }
 

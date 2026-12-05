@@ -103,3 +103,32 @@ export function getEmailError(email: string, isRequired = true): string | null {
   }
   return null
 }
+
+/**
+ * Validates courier / office helpline numbers (allows 8-15 digit toll-free, STD landlines like +91 22 2839 6444, and mobile numbers).
+ */
+export function isValidHelplinePhone(phone: string): boolean {
+  if (!phone || typeof phone !== 'string') return false
+  const cleaned = phone.trim().replace(/[\s().-]/g, '')
+  const digitsOnly = cleaned.replace(/^\+/, '')
+  if (digitsOnly.length < 8 || digitsOnly.length > 15) return false
+  if (/^(\d)\1+$/.test(digitsOnly)) return false
+  return /^\+?[0-9]{8,15}$/.test(cleaned)
+}
+
+export function getHelplinePhoneError(phone: string, isRequired = false): string | null {
+  if (!phone || !phone.trim()) {
+    return isRequired ? 'Helpline number is required.' : null
+  }
+  const digitsOnly = phone.trim().replace(/[\s().-]/g, '').replace(/^\+/, '')
+  if (digitsOnly.length < 8) {
+    return 'Helpline must have at least 8 digits (e.g. 1800 123 4567 or +91 22 2839 6444).'
+  }
+  if (digitsOnly.length > 15) {
+    return 'Helpline cannot exceed 15 digits.'
+  }
+  if (!isValidHelplinePhone(phone)) {
+    return 'Please enter a valid 8–15 digit helpline, STD landline, or mobile number.'
+  }
+  return null
+}

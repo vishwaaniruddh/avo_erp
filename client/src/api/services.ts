@@ -7,13 +7,19 @@ import type {
   CountryMaster,
   CourierMaster,
   Customer,
+  EffectiveScope,
   EmailSetting,
   EmailTemplate,
   Invoice,
   Order,
   OrderWithMilestones,
+  PaginatedMasterResponse,
   PaginatedResult,
   PermissionMatrixItem,
+  PincodeLookupResult,
+  PincodeMaster,
+  PostalDivisionMaster,
+  PostOfficeMaster,
   Product,
   RfpBid,
   RoleType,
@@ -26,6 +32,9 @@ import type {
   TenderGuarantee,
   TenderRecord,
   User,
+  UserDataScopeConfig,
+  UserScopeMode,
+  UserScopeSummary,
   ZoneMaster,
 } from '@/types'
 
@@ -83,6 +92,31 @@ export const identityApi = {
   },
   bulkUpdateRole: async (role: string, preset: 'all' | 'read_only' | 'standard' | 'none') => {
     const res = (await api.put(`/identity/matrix/role/${encodeURIComponent(role)}`, { preset })) as unknown as ApiResponse<boolean>
+    return res.data!
+  },
+  getMyScope: async (moduleKey = 'ALL') => {
+    const res = (await api.get('/identity/my-scope', { params: { module_key: moduleKey } })) as unknown as ApiResponse<EffectiveScope>
+    return res.data!
+  },
+  getScopeSummaries: async () => {
+    const res = (await api.get('/identity/scopes')) as unknown as ApiResponse<Record<number, UserScopeSummary>>
+    return res.data!
+  },
+  getUserScope: async (userId: number, moduleKey = 'ALL') => {
+    const res = (await api.get(`/identity/users/${userId}/scope`, { params: { module_key: moduleKey } })) as unknown as ApiResponse<UserDataScopeConfig>
+    return res.data!
+  },
+  updateUserScope: async (
+    userId: number,
+    data: {
+      module_key?: string
+      scope_mode: UserScopeMode
+      zone_ids: number[]
+      state_ids: number[]
+      city_ids: number[]
+    }
+  ) => {
+    const res = (await api.put(`/identity/users/${userId}/scope`, data)) as unknown as ApiResponse<UserDataScopeConfig>
     return res.data!
   },
 }
@@ -541,6 +575,97 @@ export const mastersApi = {
   },
   deleteCourier: async (id: number) => {
     const res = (await api.delete(`/masters/couriers/${id}`)) as unknown as ApiResponse<null>
+    return res
+  },
+
+  // Postal Divisions
+  getDivisions: async (params?: {
+    page?: number
+    limit?: number
+    all?: number
+    search?: string
+    circle_name?: string
+    state_id?: string | number
+    zone_id?: string | number
+    status?: string
+  }) => {
+    const res = (await api.get('/masters/divisions', { params })) as unknown as ApiResponse<
+      PaginatedMasterResponse<PostalDivisionMaster> | PostalDivisionMaster[]
+    >
+    return res.data!
+  },
+  createDivision: async (data: Partial<PostalDivisionMaster>) => {
+    const res = (await api.post('/masters/divisions', data)) as unknown as ApiResponse<PostalDivisionMaster>
+    return res.data!
+  },
+  updateDivision: async (id: number, data: Partial<PostalDivisionMaster>) => {
+    const res = (await api.put(`/masters/divisions/${id}`, data)) as unknown as ApiResponse<PostalDivisionMaster>
+    return res.data!
+  },
+  deleteDivision: async (id: number) => {
+    const res = (await api.delete(`/masters/divisions/${id}`)) as unknown as ApiResponse<null>
+    return res
+  },
+
+  // Pincodes & Lookup
+  lookupPincode: async (pincode: string) => {
+    const res = (await api.get('/masters/pincodes/lookup', { params: { pincode } })) as unknown as ApiResponse<PincodeLookupResult>
+    return res.data!
+  },
+  getPincodes: async (params?: {
+    page?: number
+    limit?: number
+    search?: string
+    state_id?: string | number
+    city_id?: string | number
+    zone_id?: string | number
+    delivery_available?: string | number
+    is_geo_verified?: string | number
+    is_aps_defense?: string | number
+    status?: string
+  }) => {
+    const res = (await api.get('/masters/pincodes', { params })) as unknown as ApiResponse<PaginatedMasterResponse<PincodeMaster>>
+    return res.data!
+  },
+  createPincode: async (data: Partial<PincodeMaster>) => {
+    const res = (await api.post('/masters/pincodes', data)) as unknown as ApiResponse<PincodeMaster>
+    return res.data!
+  },
+  updatePincode: async (id: number, data: Partial<PincodeMaster>) => {
+    const res = (await api.put(`/masters/pincodes/${id}`, data)) as unknown as ApiResponse<PincodeMaster>
+    return res.data!
+  },
+  deletePincode: async (id: number) => {
+    const res = (await api.delete(`/masters/pincodes/${id}`)) as unknown as ApiResponse<null>
+    return res
+  },
+
+  // Post Offices / Localities
+  getPostOffices: async (params?: {
+    page?: number
+    limit?: number
+    search?: string
+    pincode?: string
+    state_id?: string | number
+    city_id?: string | number
+    office_type?: string
+    delivery_status?: string
+    is_geo_verified?: string | number
+    status?: string
+  }) => {
+    const res = (await api.get('/masters/post-offices', { params })) as unknown as ApiResponse<PaginatedMasterResponse<PostOfficeMaster>>
+    return res.data!
+  },
+  createPostOffice: async (data: Partial<PostOfficeMaster>) => {
+    const res = (await api.post('/masters/post-offices', data)) as unknown as ApiResponse<PostOfficeMaster>
+    return res.data!
+  },
+  updatePostOffice: async (id: number, data: Partial<PostOfficeMaster>) => {
+    const res = (await api.put(`/masters/post-offices/${id}`, data)) as unknown as ApiResponse<PostOfficeMaster>
+    return res.data!
+  },
+  deletePostOffice: async (id: number) => {
+    const res = (await api.delete(`/masters/post-offices/${id}`)) as unknown as ApiResponse<null>
     return res
   },
 }

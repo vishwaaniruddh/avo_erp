@@ -5,6 +5,7 @@ import { Login } from '@/pages/Login'
 import { UsersPage } from '@/pages/UsersPage'
 import { RolesPage } from '@/pages/RolesPage'
 import { PermissionsPage } from '@/pages/PermissionsPage'
+import { DataAccessScopePage } from '@/pages/DataAccessScopePage'
 import { SalesPage } from '@/pages/SalesPage'
 import { EmailSettingsPage } from '@/pages/EmailSettingsPage'
 import { EmailTemplatesPage } from '@/pages/EmailTemplatesPage'
@@ -99,9 +100,17 @@ export default function App() {
                 </RequireSuperadmin>
               }
             />
+            <Route
+              path="access-scope"
+              element={
+                <RequireSuperadmin>
+                  <DataAccessScopePage />
+                </RequireSuperadmin>
+              }
+            />
 
-            {/* Superadmin - Email Credentials & Templates */}
-            <Route path="email" element={<Navigate to="/email/settings" replace />} />
+            {/* Superadmin - Emails & Settings */}
+            <Route path="email" element={<Navigate to="/email/templates" replace />} />
             <Route
               path="email/settings"
               element={
@@ -120,7 +129,8 @@ export default function App() {
             />
 
             {/* Superadmin - Masters */}
-            <Route path="masters" element={<Navigate to="/masters/customers" replace />} />
+            <Route path="masters" element={<Navigate to="/masters/cities" replace />} />
+            <Route path="masters/location" element={<Navigate to="/masters/cities" replace />} />
             <Route
               path="masters/:entity"
               element={

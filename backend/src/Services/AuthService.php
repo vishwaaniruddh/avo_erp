@@ -48,6 +48,7 @@ class AuthService
         );
 
         unset($user['password_hash']);
+        $user['effective_scope'] = DataScopeService::resolveEffectiveScope($user);
         return [
             'token' => $token,
             'user' => $user,

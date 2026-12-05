@@ -1,21 +1,31 @@
 import { useLocation } from 'react-router-dom'
 import { useAuthStore } from '@/store/authStore'
-import { LogOut, Menu } from 'lucide-react'
+import { LogOut, Menu, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 
 interface NavbarProps {
   onToggleMenu?: () => void
+  isSidebarCollapsed?: boolean
+  onToggleCollapse?: () => void
 }
 
-export function Navbar({ onToggleMenu }: NavbarProps) {
+export function Navbar({ onToggleMenu, isSidebarCollapsed = false, onToggleCollapse }: NavbarProps) {
   const { user, logout } = useAuthStore()
   const location = useLocation()
 
   const moduleTitle = location.pathname.startsWith('/sales')
     ? 'Commercial & Bidding'
+    : location.pathname.startsWith('/email/settings')
+    ? 'Superadmin: Emails — Settings'
     : location.pathname.startsWith('/email')
-    ? 'Superadmin: Email & Credentials'
+    ? 'Superadmin: Emails'
+    : location.pathname.startsWith('/masters/couriers')
+    ? 'Superadmin: Masters — Couriers'
+    : location.pathname.startsWith('/masters/customers')
+    ? 'Superadmin: Masters — Customer'
     : location.pathname.startsWith('/masters')
-    ? 'Superadmin: Masters Directory'
+    ? 'Superadmin: Masters — Location'
+    : location.pathname.startsWith('/access-scope')
+    ? 'Superadmin: Data Access & Scope'
     : 'Superadmin: Users & Access Control'
 
   return (
@@ -31,6 +41,24 @@ export function Navbar({ onToggleMenu }: NavbarProps) {
         >
           <Menu className="w-5 h-5" />
         </button>
+
+        {/* Desktop Sidebar Collapse/Expand Toggle */}
+        {onToggleCollapse && (
+          <button
+            type="button"
+            onClick={onToggleCollapse}
+            className="hidden md:inline-flex p-1.5 -ml-1 text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 rounded-md cursor-pointer shrink-0 transition-colors"
+            title={isSidebarCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
+            aria-label={isSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            aria-expanded={!isSidebarCollapsed}
+          >
+            {isSidebarCollapsed ? (
+              <PanelLeftOpen className="w-4 h-4" />
+            ) : (
+              <PanelLeftClose className="w-4 h-4" />
+            )}
+          </button>
+        )}
 
         <span className="text-xs font-semibold tracking-tight text-zinc-900 truncate">
           {moduleTitle}

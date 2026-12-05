@@ -45,6 +45,7 @@ class AuthController extends BaseController
         }
 
         unset($user['password_hash']);
+        $user['effective_scope'] = \App\Services\DataScopeService::resolveEffectiveScope($user);
         $this->ok($user, 'User profile fetched');
     }
 }

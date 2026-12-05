@@ -31,6 +31,42 @@ export interface User {
   reporting_manager_name?: string | null
   avatar?: string
   created_at?: string
+  effective_scope?: EffectiveScope
+}
+
+export type UserScopeMode = 'global' | 'territory' | 'own_only' | 'own_and_territory'
+
+export interface EffectiveScope {
+  is_global: boolean
+  scope_mode: UserScopeMode
+  include_own: boolean
+  has_explicit_rules: boolean
+  effective_zone_ids: number[]
+  effective_state_ids: number[]
+  effective_city_ids: number[]
+  zone_names: string[]
+  state_names: string[]
+  city_names: string[]
+}
+
+export interface UserDataScopeConfig {
+  user_id: number
+  module_key: string
+  scope_mode: UserScopeMode
+  is_admin_override: boolean
+  zone_ids: number[]
+  state_ids: number[]
+  city_ids: number[]
+  effective: EffectiveScope
+}
+
+export interface UserScopeSummary {
+  user_id: number
+  scope_mode: UserScopeMode
+  zone_count: number
+  state_count: number
+  city_count: number
+  summary_label: string
 }
 
 export interface ArchetypeRole {
@@ -112,6 +148,13 @@ export interface Customer {
   credit_limit: number
   outstanding_balance: number
   address?: string
+  pincode?: string | null
+  zone_id?: number | null
+  state_id?: number | null
+  city_id?: number | null
+  zone_name?: string | null
+  state_name?: string | null
+  city_name?: string | null
   created_at: string
 }
 
@@ -442,6 +485,10 @@ export interface CountryMaster {
 export interface StateMaster {
   id: number
   country_id: number
+  zone_id?: number | null
+  zone_name?: string | null
+  zone_code?: string | null
+  postal_circle?: string | null
   name: string
   code?: string | null
   country_name?: string
@@ -453,8 +500,16 @@ export interface StateMaster {
 export interface CityMaster {
   id: number
   state_id: number
+  country_id?: number
+  zone_id?: number | null
+  zone_name?: string | null
   name: string
   pincode?: string | null
+  tier?: string | null
+  postal_region?: string | null
+  latitude?: number | string | null
+  longitude?: number | string | null
+  is_district?: number | boolean
   state_name?: string
   country_name?: string
   is_active: number | boolean
@@ -466,7 +521,10 @@ export interface ZoneMaster {
   id: number
   code: string
   name: string
+  regional_hub?: string | null
   description?: string | null
+  state_count?: number
+  pincode_count?: number
   is_active: number | boolean
   created_at?: string
   updated_at?: string
@@ -475,9 +533,121 @@ export interface ZoneMaster {
 export interface CourierMaster {
   id: number
   name: string
+  code?: string
   tracking_url_template?: string | null
+  contact_person?: string | null
+  contact_phone?: string | null
   contact_number?: string | null
+  contact_email?: string | null
   is_active: number | boolean
   created_at?: string
   updated_at?: string
+}
+
+export interface PostalDivisionMaster {
+  id: number
+  country_id: number
+  state_id?: number | null
+  zone_id?: number | null
+  circle_name: string
+  region_name?: string | null
+  division_name: string
+  name: string
+  state_name?: string | null
+  zone_name?: string | null
+  zone_code?: string | null
+  pincode_count?: number
+  is_aps_defense: number | boolean
+  is_active: number | boolean
+  created_at?: string
+  updated_at?: string
+}
+
+export interface PincodeMaster {
+  id: number
+  pincode: string
+  name: string
+  country_id: number
+  state_id?: number | null
+  city_id?: number | null
+  zone_id?: number | null
+  division_id?: number | null
+  circle_name: string
+  region_name?: string | null
+  division_name?: string | null
+  district_name?: string | null
+  state_name?: string | null
+  state_name_display?: string | null
+  city_name_display?: string | null
+  zone_name?: string | null
+  primary_office?: string | null
+  primary_office_type?: string | null
+  delivery_available: number | boolean
+  office_count: number
+  latitude?: number | string | null
+  longitude?: number | string | null
+  is_geo_verified: number | boolean
+  is_aps_defense: number | boolean
+  is_active: number | boolean
+  created_at?: string
+  updated_at?: string
+}
+
+export interface PostOfficeMaster {
+  id: number
+  pincode_id?: number | null
+  pincode: string
+  office_name: string
+  name: string
+  office_type: 'HO' | 'PO' | 'BO' | string
+  delivery_status: 'Delivery' | 'Non Delivery' | string
+  division_id?: number | null
+  division_name: string
+  region_name?: string | null
+  circle_name: string
+  district_name?: string | null
+  state_name?: string | null
+  state_name_display?: string | null
+  city_name_display?: string | null
+  zone_name?: string | null
+  state_id?: number | null
+  city_id?: number | null
+  zone_id?: number | null
+  latitude?: number | string | null
+  longitude?: number | string | null
+  raw_latitude?: string | null
+  raw_longitude?: string | null
+  is_geo_verified: number | boolean
+  is_aps_defense: number | boolean
+  is_active: number | boolean
+  created_at?: string
+  updated_at?: string
+}
+
+export interface PaginatedMasterResponse<T> {
+  items: T[]
+  total: number
+  page: number
+  limit: number
+  total_pages: number
+  circles?: string[]
+  stats?: {
+    total: number
+    active: number
+    inactive: number
+    delivery_available: number
+    geo_verified: number
+  }
+}
+
+export interface PincodeLookupResult {
+  pincode_master: (PincodeMaster & {
+    country_name?: string
+    country_code?: string
+    state_code?: string
+    resolved_state_name?: string
+    resolved_city_name?: string
+    zone_code?: string
+  }) | null
+  post_offices: PostOfficeMaster[]
 }

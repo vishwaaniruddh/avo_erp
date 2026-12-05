@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react'
+import { Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   FileText,
@@ -11,6 +12,7 @@ import {
   AlertCircle,
   Tag,
   Layers,
+  Settings,
 } from 'lucide-react'
 import { emailApi } from '@/api/services'
 import { Card, CardContent } from '@/components/ui/card'
@@ -172,10 +174,20 @@ export function EmailTemplatesPage() {
             Configure transaction, quote dispatch, and milestone alert email templates with dynamic tokens.
           </p>
         </div>
-        <Button onClick={handleOpenCreate} className="h-7.5 px-3 text-xs bg-zinc-900 hover:bg-black text-white shrink-0">
-          <Plus className="w-3.5 h-3.5 mr-1.5" />
-          Create Template
-        </Button>
+        <div className="flex items-center gap-2 shrink-0">
+          <Link
+            to="/email/settings"
+            aria-label="Email Settings"
+            className="inline-flex items-center justify-center h-7.5 px-2.5 rounded-md border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-700 hover:text-zinc-900 text-xs font-medium transition-colors"
+          >
+            <Settings className="w-3.5 h-3.5 mr-1.5 text-zinc-600" />
+            <span>Email Settings</span>
+          </Link>
+          <Button onClick={handleOpenCreate} className="h-7.5 px-3 text-xs bg-zinc-900 hover:bg-black text-white shrink-0">
+            <Plus className="w-3.5 h-3.5 mr-1.5" />
+            Create Template
+          </Button>
+        </div>
       </div>
 
       {feedback && (
