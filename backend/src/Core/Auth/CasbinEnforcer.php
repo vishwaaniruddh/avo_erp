@@ -166,7 +166,7 @@ class CasbinEnforcer
             'Admin' => 'admin',
             'Executive' => 'admin',
             'Finance' => 'accountant',
-            'Sales' => 'sales_rep',
+            'Sales' => ($fallback === 'manager' || $fallback === 'admin') ? $fallback : 'sales_rep',
             'Operations/Warehouse' => 'inventory_clerk',
             default => $fallback,
         };

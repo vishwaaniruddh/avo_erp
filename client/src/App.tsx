@@ -14,6 +14,9 @@ import { SiteSettingsPage } from '@/pages/SiteSettingsPage'
 import { SalesPage } from '@/pages/SalesPage'
 import { CreateQuotationPage } from '@/pages/CreateQuotationPage'
 import { ViewQuotationPage } from '@/pages/ViewQuotationPage'
+import { Orders } from '@/pages/Orders'
+import { OrderCreate } from '@/pages/OrderCreate'
+import { Invoices } from '@/pages/Invoices'
 import { Dashboard } from '@/pages/Dashboard'
 import { AccessDeniedPage } from '@/pages/AccessDeniedPage'
 import { InventoryBinsFatPage } from '@/pages/inventory/InventoryBinsFatPage'
@@ -71,6 +74,32 @@ function RequireInventory({ children }: { children: React.ReactNode }) {
       <AccessDeniedPage
         moduleName="Inventory, Warehouse, Dispatch & Freight"
         requiredRole="Operations / Warehouse / Finance / Field / Executive"
+      />
+    )
+  }
+  return <>{children}</>
+}
+
+function RequireOrders({ children }: { children: React.ReactNode }) {
+  const { canAccessSales, canAccessInventory } = useAuthStore()
+  if (!canAccessSales() && !canAccessInventory()) {
+    return (
+      <AccessDeniedPage
+        moduleName="Sales Orders Pipeline"
+        requiredRole="Sales / Finance / Operations / Executive"
+      />
+    )
+  }
+  return <>{children}</>
+}
+
+function RequireInvoices({ children }: { children: React.ReactNode }) {
+  const { canAccessSales, canGenerateInvoices } = useAuthStore()
+  if (!canAccessSales() && !canGenerateInvoices()) {
+    return (
+      <AccessDeniedPage
+        moduleName="Invoices & Billing"
+        requiredRole="Finance / Sales / Executive"
       />
     )
   }
@@ -212,6 +241,32 @@ export default function App() {
                 <RequireSales>
                   <SalesPage />
                 </RequireSales>
+              }
+            />
+
+            {/* Sales Orders & Invoices */}
+            <Route
+              path="orders"
+              element={
+                <RequireOrders>
+                  <Orders />
+                </RequireOrders>
+              }
+            />
+            <Route
+              path="orders/new"
+              element={
+                <RequireSales>
+                  <OrderCreate />
+                </RequireSales>
+              }
+            />
+            <Route
+              path="invoices"
+              element={
+                <RequireInvoices>
+                  <Invoices />
+                </RequireInvoices>
               }
             />
 

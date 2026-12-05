@@ -36,8 +36,9 @@ class InvoiceController extends BaseController
     public function generate(Request $request): void
     {
         $user = $request->getUser();
-        $orderId = (int) $request->input('order_id');
-        $dueDays = (int) $request->input('due_days', 30);
+        $input = $request->input();
+        $orderId = (int) ($input['order_id'] ?? 0);
+        $dueDays = max(0, (int) ($input['due_days'] ?? 30));
 
         if ($orderId <= 0) {
             $this->unprocessable('Valid order_id is required to generate an invoice');
@@ -45,7 +46,7 @@ class InvoiceController extends BaseController
         }
 
         try {
-            $invoice = InvoiceService::generateFromOrder($orderId, $user, $dueDays);
+            $invoice = InvoiceService::generateFromOrder($orderId, $user, $dueDays, $input);
             $this->created($invoice, 'Authoritative invoice generated successfully');
         } catch (InvalidArgumentException $e) {
             $this->unprocessable($e->getMessage());
@@ -60,10 +61,16 @@ class InvoiceController extends BaseController
     {
         $id = (int) $request->param('id');
         $user = $request->getUser();
+        $input = $request->input();
 
         try {
-            $invoice = InvoiceService::markAsPaid($id, $user);
-            $this->ok($invoice, 'Invoice marked as paid');
+            $invoice = InvoiceService::recordPayment($id, $input, $user);
+            $msg = ($invoice['status'] ?? '') === 'paid'
+                ? 'Invoice payment recorded — fully settled'
+                : 'Partial invoice payment recorded';
+            $this->ok($invoice, $msg);
+        } catch (InvalidArgumentException $e) {
+            $this->unprocessable($e->getMessage());
         } catch (RuntimeException $e) {
             $this->notFound($e->getMessage());
         } catch (\Exception $e) {

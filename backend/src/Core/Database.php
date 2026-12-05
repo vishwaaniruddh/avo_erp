@@ -303,13 +303,39 @@ CREATE TABLE IF NOT EXISTS invoices (
     customer_name VARCHAR(150) NOT NULL,
     subtotal DECIMAL(12, 2) NOT NULL,
     tax_amount DECIMAL(12, 2) NOT NULL,
+    discount_amount DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+    additional_charges DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
     total_amount DECIMAL(12, 2) NOT NULL,
+    paid_amount DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
     status VARCHAR(50) NOT NULL DEFAULT 'unpaid',
     due_date DATE NOT NULL,
     checksum VARCHAR(64) NOT NULL,
+    billing_address TEXT DEFAULT NULL,
+    customer_tax_id VARCHAR(80) DEFAULT NULL,
+    po_reference VARCHAR(100) DEFAULT NULL,
+    payment_terms VARCHAR(100) DEFAULT NULL,
+    items_json LONGTEXT DEFAULT NULL,
+    last_payment_method VARCHAR(50) DEFAULT NULL,
+    last_payment_reference VARCHAR(100) DEFAULT NULL,
     issued_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     paid_at DATETIME DEFAULT NULL,
     notes TEXT DEFAULT NULL
+);
+
+CREATE TABLE IF NOT EXISTS invoice_payments (
+    id {$pk},
+    receipt_number VARCHAR(50) NOT NULL UNIQUE,
+    invoice_id INT NOT NULL,
+    customer_id INT NOT NULL,
+    amount DECIMAL(12, 2) NOT NULL,
+    payment_type VARCHAR(20) NOT NULL DEFAULT 'FULL',
+    payment_method VARCHAR(50) NOT NULL DEFAULT 'NEFT',
+    reference_number VARCHAR(100) DEFAULT NULL,
+    payment_date DATE NOT NULL,
+    notes TEXT DEFAULT NULL,
+    recorded_by_id INT DEFAULT NULL,
+    recorded_by_name VARCHAR(100) NOT NULL DEFAULT 'System',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE IF NOT EXISTS audit_logs (
@@ -1045,5 +1071,19 @@ SQL;
         self::ensureIndex($pdo, $driver, 'inventory_stock_movements', 'idx_ism_wh_created', 'warehouse_id, created_at');
         self::ensureIndex($pdo, $driver, 'inventory_stock_movements', 'idx_ism_type_dir', 'movement_type, direction');
         self::ensureIndex($pdo, $driver, 'inventory_stock_movements', 'idx_ism_ref', 'reference_type, reference_id');
+
+        // Invoice Partial/Full Payment Ledger & Customizable Bill columns/indexes
+        self::ensureColumn($pdo, $driver, 'invoices', 'discount_amount', 'DECIMAL(12, 2) NOT NULL DEFAULT 0.00');
+        self::ensureColumn($pdo, $driver, 'invoices', 'additional_charges', 'DECIMAL(12, 2) NOT NULL DEFAULT 0.00');
+        self::ensureColumn($pdo, $driver, 'invoices', 'billing_address', 'TEXT NULL');
+        self::ensureColumn($pdo, $driver, 'invoices', 'customer_tax_id', 'VARCHAR(80) NULL');
+        self::ensureColumn($pdo, $driver, 'invoices', 'po_reference', 'VARCHAR(100) NULL');
+        self::ensureColumn($pdo, $driver, 'invoices', 'payment_terms', 'VARCHAR(100) NULL');
+        self::ensureColumn($pdo, $driver, 'invoices', 'items_json', 'LONGTEXT NULL');
+        self::ensureColumn($pdo, $driver, 'invoices', 'paid_amount', 'DECIMAL(12, 2) NOT NULL DEFAULT 0.00');
+        self::ensureColumn($pdo, $driver, 'invoices', 'last_payment_method', 'VARCHAR(50) NULL');
+        self::ensureColumn($pdo, $driver, 'invoices', 'last_payment_reference', 'VARCHAR(100) NULL');
+        self::ensureIndex($pdo, $driver, 'invoice_payments', 'idx_ip_invoice_id', 'invoice_id');
+        self::ensureIndex($pdo, $driver, 'invoice_payments', 'idx_ip_customer_id', 'customer_id');
     }
 }

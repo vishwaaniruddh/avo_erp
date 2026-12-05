@@ -60,6 +60,7 @@ export function SalesPage() {
   const { tab } = useParams<{ tab?: string }>()
   const [searchParams, setSearchParams] = useSearchParams()
   const leadIdQuery = searchParams.get('lead_id') || ''
+  const [milestoneStatusFilter, setMilestoneStatusFilter] = useState<string>('ALL')
   const navigate = useNavigate()
 
   if (!canAccessSales()) {
@@ -1233,9 +1234,9 @@ export function SalesPage() {
                               {/* If converted, show link to SO in Milestones */}
                               {q.converted_order_number ? (
                                 <Link
-                                  to="/sales/milestones"
+                                  to="/orders?status=approved"
                                   className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-300 hover:bg-emerald-100 transition-colors shadow-2xs whitespace-nowrap"
-                                  title={`Converted to Sales Order ${q.converted_order_number}. Click to track milestones.`}
+                                  title={`Converted to Sales Order ${q.converted_order_number}. Click to view in Sales Orders.`}
                                 >
                                   <CheckCircle2 className="w-3 h-3 text-emerald-600" />
                                   <span>SO: {q.converted_order_number}</span>
@@ -1257,7 +1258,7 @@ export function SalesPage() {
                       ))
                     )}
                   </TableBody>
-                </Table>
+              </Table>
               </div>
             </Card>
           </div>
@@ -1431,7 +1432,7 @@ export function SalesPage() {
                       ))
                     )}
                   </TableBody>
-                </Table>
+              </Table>
               </div>
             </Card>
           </div>
@@ -1670,24 +1671,51 @@ export function SalesPage() {
         {/* ===================================================================== */}
         {/* TAB 5: ORDER MILESTONES & 1-CLICK AUDIT PACKAGE                      */}
         {/* ===================================================================== */}
-        {activeTab === 'milestones' && (
+        {activeTab === 'milestones' && (() => {
+          const filteredMilestones =
+            milestoneStatusFilter === 'ALL'
+              ? milestones
+              : milestones.filter((ord) => ord.status === milestoneStatusFilter)
+          return (
           <div className="space-y-4">
-            <div>
-              <h2 className="text-xs font-semibold text-zinc-900">
-                Salesperson Order-to-Cash Milestone Tracker & Payment Audit Package (MK-11 / MK-12)
-              </h2>
-              <p className="text-[11px] text-zinc-500">
-                Enables field reps to track orders through to installation and 1-click bundle Invoices + Signed POD + Field Service Reports.
-              </p>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h2 className="text-xs font-semibold text-zinc-900">
+                  Salesperson Order-to-Cash Milestone Tracker &amp; Payment Audit Package (MK-11 / MK-12)
+                </h2>
+                <p className="text-[11px] text-zinc-500">
+                  Enables field reps to track orders through to installation and 1-click bundle Invoices + Signed POD + Field Service Reports.
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <select
+                  aria-label="Filter orders by approval status"
+                  value={milestoneStatusFilter}
+                  onChange={(e) => setMilestoneStatusFilter(e.target.value)}
+                  className="h-8 px-2.5 text-xs rounded-md border border-zinc-200 bg-white font-medium text-zinc-700"
+                >
+                  <option value="ALL">All Statuses ({milestones.length})</option>
+                  <option value="approved">Approved</option>
+                  <option value="pending_approval">Pending Approval</option>
+                  <option value="invoiced">Invoiced</option>
+                  <option value="rejected">Rejected</option>
+                </select>
+                <Link to="/orders?status=approved">
+                  <Button variant="outline" size="sm" className="h-8 text-xs border-zinc-300 text-zinc-800">
+                    Open Approved Sales Orders <ArrowRight className="w-3 h-3 ml-1" />
+                  </Button>
+                </Link>
+              </div>
             </div>
 
             <Card className="border-zinc-200 shadow-2xs overflow-hidden">
               <div className="overflow-x-auto">
-                <Table className="min-w-[850px]">
+                <Table className="min-w-[920px]">
                   <TableHeader className="bg-zinc-50/80 border-b border-zinc-200">
                     <TableRow>
                       <TableHead className="w-10 text-center font-semibold text-zinc-600 text-[11px]">#</TableHead>
                       <TableHead className="font-semibold text-zinc-600 text-[11px]">Order #</TableHead>
+                      <TableHead className="font-semibold text-zinc-600 text-[11px]">Status</TableHead>
                       <TableHead className="font-semibold text-zinc-600 text-[11px]">Customer</TableHead>
                       <TableHead className="font-semibold text-zinc-600 text-[11px] text-right">Grand Total</TableHead>
                       <TableHead className="font-semibold text-zinc-600 text-[11px]">6-Stage Milestone Progress</TableHead>
@@ -1697,24 +1725,39 @@ export function SalesPage() {
                   <TableBody>
                     {milestonesLoading ? (
                       <TableRow>
-                        <TableCell colSpan={6} className="text-center py-8 text-zinc-400 text-xs">
+                        <TableCell colSpan={7} className="text-center py-8 text-zinc-400 text-xs">
                           Loading order milestones...
                         </TableCell>
                       </TableRow>
-                    ) : milestones.length === 0 ? (
+                    ) : filteredMilestones.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={6} className="text-center py-8 text-zinc-400 text-xs">
-                          No orders active in milestone pipeline.
+                        <TableCell colSpan={7} className="text-center py-8 text-zinc-400 text-xs">
+                          No orders match the selected status filter.
                         </TableCell>
                       </TableRow>
                     ) : (
-                      milestones.map((ord: OrderWithMilestones, idx: number) => (
+                      filteredMilestones.map((ord: OrderWithMilestones, idx: number) => (
                         <TableRow key={ord.id} className="hover:bg-zinc-50/60 transition-colors">
                           <TableCell className="text-center font-mono text-[11px] text-zinc-400 w-10">
                             {idx + 1}
                           </TableCell>
                           <TableCell className="font-mono text-xs font-semibold text-zinc-900">
                             {ord.order_number}
+                          </TableCell>
+                          <TableCell>
+                            <span
+                              className={`text-[10px] px-2 py-0.5 rounded-full font-semibold uppercase tracking-wide border ${
+                                ord.status === 'approved'
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                  : ord.status === 'invoiced'
+                                  ? 'bg-zinc-900 text-white border-zinc-900'
+                                  : ord.status === 'rejected'
+                                  ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                  : 'bg-amber-50 text-amber-800 border-amber-200'
+                              }`}
+                            >
+                              {(ord.status || 'pending').replace('_', ' ')}
+                            </span>
                           </TableCell>
                           <TableCell>
                             <div className="font-medium text-xs text-zinc-900">{ord.customer_name}</div>
@@ -1768,11 +1811,12 @@ export function SalesPage() {
                       ))
                     )}
                   </TableBody>
-                </Table>
+              </Table>
               </div>
             </Card>
           </div>
-        )}
+          )
+        })()}
 
         {/* ===================================================================== */}
         {/* MODAL 1: NEW LEAD CAPTURE                                             */}
@@ -2837,6 +2881,17 @@ export function SalesPage() {
                   className="h-8 text-xs text-zinc-700 w-full sm:w-auto"
                 >
                   Stay in Quotations
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setConvertedSoModal(null)
+                    navigate('/orders?status=approved')
+                  }}
+                  className="h-8 text-xs text-zinc-900 border-zinc-300 w-full sm:w-auto"
+                >
+                  View Approved Orders
                 </Button>
                 <Button
                   size="sm"

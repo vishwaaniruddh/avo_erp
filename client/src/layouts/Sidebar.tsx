@@ -37,6 +37,8 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Settings,
+  ShoppingCart,
+  FileText,
   X,
 } from 'lucide-react'
 import { useAuthStore } from '@/store/authStore'
@@ -87,7 +89,9 @@ export function Sidebar({
     ].some((p) => location.pathname.startsWith(p)) || location.pathname === '/masters'
   const isMastersPath = location.pathname.startsWith('/masters')
   const isSiteSettingsPath = location.pathname.startsWith('/site-settings')
-  const isSalesPath = location.pathname.startsWith('/sales')
+  const isSalesPath = ['/sales', '/orders', '/invoices'].some((p) =>
+    location.pathname.startsWith(p)
+  )
   const isInventoryPath = location.pathname.startsWith('/inventory')
 
   const [manualGroups, setManualGroups] = useState<{
@@ -160,6 +164,8 @@ export function Sidebar({
   const salesSubItems = [
     { name: 'Leads & Field Visits', path: '/sales/leads', icon: Users },
     { name: 'Quotation & Floor MSP', path: '/sales/quotes', icon: Calculator },
+    { name: 'Sales Orders', path: '/orders', icon: ShoppingCart },
+    { name: 'Invoices & Billing', path: '/invoices', icon: FileText },
     { name: 'SI Multi-Bid Hit Rate', path: '/sales/clustering', icon: Layers },
     { name: 'Tender Register & BG', path: '/sales/tenders', icon: Award },
     { name: 'Order Milestones & Audit', path: '/sales/milestones', icon: FileCheck2 },
@@ -590,7 +596,8 @@ export function Sidebar({
                       const Icon = item.icon
                       const isActive =
                         location.pathname === item.path ||
-                        (location.pathname === '/sales' && item.path === '/sales/leads')
+                        (location.pathname === '/sales' && item.path === '/sales/leads') ||
+                        (item.path === '/orders' && location.pathname.startsWith('/orders'))
 
                       return (
                         <Link
@@ -819,7 +826,8 @@ export function Sidebar({
                 const Icon = item.icon
                 const isActive =
                   location.pathname === item.path ||
-                  (location.pathname === '/sales' && item.path === '/sales/leads')
+                  (location.pathname === '/sales' && item.path === '/sales/leads') ||
+                  (item.path === '/orders' && location.pathname.startsWith('/orders'))
                 return (
                   <Link
                     key={item.path}

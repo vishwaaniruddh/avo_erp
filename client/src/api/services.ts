@@ -334,15 +334,50 @@ export const invoiceApi = {
     const res = (await api.get(`/invoices/${id}`)) as unknown as ApiResponse<Invoice>
     return res.data!
   },
-  generate: async (orderId: number, dueDays: number = 30) => {
-    const res = (await api.post('/invoices', {
-      order_id: orderId,
-      due_days: dueDays,
-    })) as unknown as ApiResponse<Invoice>
+  generate: async (
+    orderId: number,
+    dueDaysOrPayload:
+      | number
+      | {
+          due_days?: number
+          due_date?: string
+          customer_id?: number
+          customer_name?: string
+          billing_address?: string
+          customer_tax_id?: string
+          po_reference?: string
+          payment_terms?: string
+          discount_amount?: number
+          additional_charges?: number
+          notes?: string
+          items?: {
+            product_id?: number | null
+            sku?: string
+            product_name: string
+            quantity: number
+            unit_price: number
+            tax_rate: number
+          }[]
+        } = 30
+  ) => {
+    const body =
+      typeof dueDaysOrPayload === 'number'
+        ? { order_id: orderId, due_days: dueDaysOrPayload }
+        : { order_id: orderId, ...dueDaysOrPayload }
+    const res = (await api.post('/invoices', body)) as unknown as ApiResponse<Invoice>
     return res.data!
   },
-  pay: async (id: number) => {
-    const res = (await api.post(`/invoices/${id}/pay`)) as unknown as ApiResponse<Invoice>
+  pay: async (
+    id: number,
+    payload?: {
+      amount?: number
+      payment_method?: string
+      reference_number?: string
+      payment_date?: string
+      notes?: string
+    }
+  ) => {
+    const res = (await api.post(`/invoices/${id}/pay`, payload || {})) as unknown as ApiResponse<Invoice>
     return res.data!
   },
 }

@@ -194,6 +194,22 @@ export interface Order {
   items?: OrderItem[]
 }
 
+export interface InvoicePayment {
+  id: number
+  receipt_number: string
+  invoice_id: number
+  customer_id: number
+  amount: number
+  payment_type: 'FULL' | 'PARTIAL' | 'FINAL'
+  payment_method: string
+  reference_number?: string | null
+  payment_date: string
+  notes?: string | null
+  recorded_by_id?: number | null
+  recorded_by_name: string
+  created_at: string
+}
+
 export interface Invoice {
   id: number
   invoice_number: string
@@ -202,15 +218,28 @@ export interface Invoice {
   customer_name: string
   subtotal: number
   tax_amount: number
+  discount_amount?: number
+  additional_charges?: number
   total_amount: number
-  status: 'unpaid' | 'paid' | 'overdue'
+  paid_amount?: number
+  balance_due?: number
+  payment_count?: number
+  status: 'unpaid' | 'partially_paid' | 'paid' | 'overdue'
   due_date: string
   checksum: string
+  billing_address?: string | null
+  customer_tax_id?: string | null
+  po_reference?: string | null
+  payment_terms?: string | null
+  last_payment_method?: string | null
+  last_payment_reference?: string | null
   issued_at: string
   paid_at?: string | null
   notes?: string
   order?: Order
   customer?: Customer
+  items?: OrderItem[]
+  payments?: InvoicePayment[]
 }
 
 export interface AuditLog {

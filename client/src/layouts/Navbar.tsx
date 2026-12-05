@@ -12,7 +12,11 @@ export function Navbar({ onToggleMenu, isSidebarCollapsed = false, onToggleColla
   const { user, logout } = useAuthStore()
   const location = useLocation()
 
-  const moduleTitle = location.pathname.startsWith('/sales')
+  const moduleTitle = location.pathname.startsWith('/orders')
+    ? 'Commercial & Bidding — Sales Orders'
+    : location.pathname.startsWith('/invoices')
+    ? 'Commercial & Billing — Invoices'
+    : location.pathname.startsWith('/sales')
     ? 'Commercial & Bidding'
     : location.pathname.startsWith('/inventory/audit')
     ? 'Operations: Inventory Audit Engine'
