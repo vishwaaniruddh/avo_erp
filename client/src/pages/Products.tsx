@@ -14,6 +14,8 @@ import {
   CheckCircle2,
   History,
   ArrowRight,
+  X,
+  Download,
 } from 'lucide-react'
 import { inventoryApi, productApi } from '@/api/services'
 import { useAuthStore } from '@/store/authStore'
@@ -27,7 +29,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { PaginationControls } from '@/components/ui/pagination'
 import { Dialog, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
 import { formatCurrency, formatDate } from '@/lib/utils'
-import type { PaginatedResult, Product } from '@/types'
+import type { PaginatedResult, Product, ProductCategory } from '@/types'
 
 const productSchema = z.object({
   sku: z.string().min(2, 'SKU must be at least 2 chars').toUpperCase(),
@@ -53,9 +55,106 @@ export function Products() {
   const [page, setPage] = useState(1)
   const [limit, setLimit] = useState(10)
   const [search, setSearch] = useState('')
+  const [categoryFilter, setCategoryFilter] = useState('ALL')
+  const [stockFilter, setStockFilter] = useState('ALL')
+  const [unitFilter, setUnitFilter] = useState('ALL')
+  const [sortOrder, setSortOrder] = useState('id_asc')
+  const [isExporting, setIsExporting] = useState(false)
+
+  const hasActiveFilters =
+    search.trim() !== '' ||
+    categoryFilter !== 'ALL' ||
+    stockFilter !== 'ALL' ||
+    unitFilter !== 'ALL' ||
+    sortOrder !== 'id_asc'
+
+  const clearFilters = () => {
+    setSearch('')
+    setCategoryFilter('ALL')
+    setStockFilter('ALL')
+    setUnitFilter('ALL')
+    setSortOrder('id_asc')
+    setPage(1)
+  }
+
+  const handleExportCsv = async () => {
+    try {
+      setIsExporting(true)
+      const rows = (await productApi.getAll({
+        all: true,
+        search,
+        category: categoryFilter !== 'ALL' ? categoryFilter : undefined,
+        stock_status: stockFilter !== 'ALL' ? stockFilter : undefined,
+        unit: unitFilter !== 'ALL' ? unitFilter : undefined,
+        sort: sortOrder,
+      })) as Product[]
+
+      if (!Array.isArray(rows) || rows.length === 0) {
+        setFeedback({ type: 'error', message: 'No matching products to export.' })
+        setTimeout(() => setFeedback(null), 3000)
+        return
+      }
+
+      const escapeCsv = (val: unknown) => {
+        const str = String(val ?? '')
+        return /[",\r\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str
+      }
+
+      const headers = [
+        'SKU',
+        'Product Name',
+        'Description',
+        'Category',
+        'Cost Price',
+        'Selling Price',
+        'Tax Rate (%)',
+        'Stock Quantity',
+        'Reorder Level',
+        'Unit',
+      ]
+      const lines = [
+        headers.map(escapeCsv).join(','),
+        ...rows.map((p) =>
+          [
+            p.sku,
+            p.name,
+            p.description ?? '',
+            p.category,
+            p.cost_price,
+            p.selling_price,
+            p.tax_rate,
+            p.stock_quantity,
+            p.reorder_level,
+            p.unit,
+          ]
+            .map(escapeCsv)
+            .join(',')
+        ),
+      ]
+
+      const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' })
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `avo_product_catalog_${new Date().toISOString().slice(0, 10)}.csv`
+      document.body.appendChild(link)
+      link.click()
+      document.body.removeChild(link)
+      URL.revokeObjectURL(url)
+    } catch (err: any) {
+      setFeedback({ type: 'error', message: err?.message || 'Failed to export products.' })
+    } finally {
+      setIsExporting(false)
+    }
+  }
 
   // Modals state
   const [isAddOpen, setIsAddOpen] = useState(false)
+  const [isAddCategoryOpen, setIsAddCategoryOpen] = useState(false)
+  const [newCategoryName, setNewCategoryName] = useState('')
+  const [newCategoryCode, setNewCategoryCode] = useState('')
+  const [newCategoryDescription, setNewCategoryDescription] = useState('')
+  const [categoryFormError, setCategoryFormError] = useState<string | null>(null)
   const [stockModalProduct, setStockModalProduct] = useState<Product | null>(null)
   const [stockDelta, setStockDelta] = useState<string>('')
   const [stockReason, setStockReason] = useState<string>('')
@@ -68,13 +167,27 @@ export function Products() {
 
   // Fetch paginated products (React: Display controls, PHP: Fetch records)
   const { data, isLoading } = useQuery({
-    queryKey: ['products', page, limit, search],
-    queryFn: () => productApi.getAll({ page, limit, search }) as Promise<PaginatedResult<Product>>,
+    queryKey: ['products', page, limit, search, categoryFilter, stockFilter, unitFilter, sortOrder],
+    queryFn: () =>
+      productApi.getAll({
+        page,
+        limit,
+        search,
+        category: categoryFilter !== 'ALL' ? categoryFilter : undefined,
+        stock_status: stockFilter !== 'ALL' ? stockFilter : undefined,
+        unit: unitFilter !== 'ALL' ? unitFilter : undefined,
+        sort: sortOrder,
+      }) as Promise<PaginatedResult<Product>>,
   })
 
   const { data: warehouses = [] } = useQuery({
     queryKey: ['inventory-warehouses'],
     queryFn: inventoryApi.getWarehouses,
+  })
+
+  const { data: productCategories = [] } = useQuery({
+    queryKey: ['inventory-categories', 'active'],
+    queryFn: () => inventoryApi.getCategories({ status: 'active' }),
   })
 
   const { data: auditTimeline, isLoading: loadingAuditTimeline } = useQuery({
@@ -95,6 +208,29 @@ export function Products() {
     },
     onError: (err: any) => {
       setFeedback({ type: 'error', message: err.message || 'Failed to create product' })
+    },
+  })
+
+  // Create Product Category Mutation (from Register New Product modal)
+  const createCategoryMutation = useMutation({
+    mutationFn: inventoryApi.createCategory,
+    onSuccess: async (created) => {
+      queryClient.setQueryData<ProductCategory[]>(['inventory-categories', 'active'], (prev = []) => {
+        if (prev.some((c) => c.id === created.id || c.name.toLowerCase() === created.name.toLowerCase())) {
+          return prev
+        }
+        return [...prev, created].sort((a, b) => a.name.localeCompare(b.name))
+      })
+      await queryClient.invalidateQueries({ queryKey: ['inventory-categories'] })
+      setValue('category', created.name, { shouldValidate: true, shouldDirty: true })
+      setIsAddCategoryOpen(false)
+      setNewCategoryName('')
+      setNewCategoryCode('')
+      setNewCategoryDescription('')
+      setCategoryFormError(null)
+    },
+    onError: (err: any) => {
+      setCategoryFormError(err?.response?.data?.message || err.message || 'Failed to create category')
     },
   })
 
@@ -148,6 +284,7 @@ export function Products() {
     register,
     handleSubmit,
     reset,
+    setValue,
     formState: { errors },
   } = useForm<ProductFormValues>({
     resolver: zodResolver(productSchema) as any,
@@ -228,25 +365,131 @@ export function Products() {
 
       {/* Filter Toolbar */}
       <Card>
-        <CardContent className="p-4 flex flex-col sm:flex-row gap-4 items-center justify-between">
-          <div className="relative w-full sm:w-80">
-            <Search className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
-            <Input
-              type="text"
-              placeholder="Search by SKU, Name, or Category..."
-              className="pl-9"
-              value={search}
+        <CardContent className="p-3.5">
+          <div className="flex flex-col lg:flex-row lg:items-center gap-2.5">
+            <div className="relative flex-1 min-w-[200px]">
+              <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
+              <Input
+                type="text"
+                aria-label="Search products"
+                placeholder="Search SKU, Name, Make, Category..."
+                className="pl-9 h-9"
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value)
+                  setPage(1)
+                }}
+              />
+            </div>
+
+            <select
+              aria-label="Filter by category"
+              className="h-9 lg:w-48 shrink-0 rounded-none border-0 border-b border-zinc-300 bg-transparent px-1 text-sm focus:outline-none focus:border-zinc-900 transition-colors"
+              value={categoryFilter}
               onChange={(e) => {
-                setSearch(e.target.value)
+                setCategoryFilter(e.target.value)
                 setPage(1)
               }}
-            />
-          </div>
-          <div className="text-xs text-slate-500">
-            Backend Caching: <span className="font-semibold text-blue-600">Active (FileCache TTL 300s)</span>
+            >
+              <option value="ALL">All Categories</option>
+              {productCategories.map((cat) => (
+                <option key={cat.id} value={cat.name}>
+                  {cat.name}
+                  {typeof cat.product_count === 'number' ? ` (${cat.product_count})` : ''}
+                </option>
+              ))}
+            </select>
+
+            <select
+              aria-label="Filter by stock status"
+              className="h-9 lg:w-36 shrink-0 rounded-none border-0 border-b border-zinc-300 bg-transparent px-1 text-sm focus:outline-none focus:border-zinc-900 transition-colors"
+              value={stockFilter}
+              onChange={(e) => {
+                setStockFilter(e.target.value)
+                setPage(1)
+              }}
+            >
+              <option value="ALL">All Stock Status</option>
+              <option value="in_stock">In Stock</option>
+              <option value="low_stock">Low Stock</option>
+              <option value="out_of_stock">Out of Stock</option>
+            </select>
+
+            <select
+              aria-label="Filter by unit"
+              className="h-9 lg:w-28 shrink-0 rounded-none border-0 border-b border-zinc-300 bg-transparent px-1 text-sm focus:outline-none focus:border-zinc-900 transition-colors"
+              value={unitFilter}
+              onChange={(e) => {
+                setUnitFilter(e.target.value)
+                setPage(1)
+              }}
+            >
+              <option value="ALL">All Units</option>
+              <option value="unit">unit</option>
+              <option value="pcs">pcs</option>
+              <option value="service">service</option>
+              <option value="license">license</option>
+            </select>
+
+            <select
+              aria-label="Sort products"
+              className="h-9 lg:w-36 shrink-0 rounded-none border-0 border-b border-zinc-300 bg-transparent px-1 text-sm focus:outline-none focus:border-zinc-900 transition-colors"
+              value={sortOrder}
+              onChange={(e) => {
+                setSortOrder(e.target.value)
+                setPage(1)
+              }}
+            >
+              <option value="id_asc">Sort: Default</option>
+              <option value="name_asc">Name (A → Z)</option>
+              <option value="name_desc">Name (Z → A)</option>
+              <option value="stock_desc">Stock (High → Low)</option>
+              <option value="stock_asc">Stock (Low → High)</option>
+              <option value="price_desc">Price (High → Low)</option>
+              <option value="price_asc">Price (Low → High)</option>
+            </select>
+
+            {hasActiveFilters && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-9 px-2.5 shrink-0"
+                onClick={clearFilters}
+                title="Clear all filters"
+              >
+                <X className="w-4 h-4 mr-1" />
+                Clear
+              </Button>
+            )}
           </div>
         </CardContent>
       </Card>
+
+      {/* Table Summary & Export Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1">
+        <div className="text-sm text-slate-600">
+          {data ? (
+            <>
+              Total Table Count:{' '}
+              <span className="font-semibold text-slate-900">{data.pagination.total}</span>{' '}
+              {hasActiveFilters ? 'matching products' : 'products'}
+            </>
+          ) : (
+            <span>Loading catalog count...</span>
+          )}
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={handleExportCsv}
+          disabled={isExporting || isLoading || !data || data.pagination.total === 0}
+        >
+          <Download className="w-4 h-4 mr-2" />
+          {isExporting ? 'Exporting...' : 'Export CSV'}
+        </Button>
+      </div>
 
       {/* Products Table */}
       <Card>
@@ -401,7 +644,7 @@ export function Products() {
               <select
                 value={stockMovementType}
                 onChange={(e) => setStockMovementType(e.target.value)}
-                className="w-full h-9 px-2.5 text-xs border border-slate-200 rounded-md bg-white"
+                className="w-full h-9 px-1 text-xs border-0 border-b border-zinc-300 rounded-none bg-transparent focus:outline-none focus:border-zinc-900 transition-colors"
               >
                 <option value="MANUAL_ADJUSTMENT">Manual Stock Adjustment</option>
                 <option value="GRN_INWARD">GRN / Purchase Inward (+)</option>
@@ -416,7 +659,7 @@ export function Products() {
               <select
                 value={stockWarehouseId}
                 onChange={(e) => setStockWarehouseId(e.target.value)}
-                className="w-full h-9 px-2.5 text-xs border border-slate-200 rounded-md bg-white"
+                className="w-full h-9 px-1 text-xs border-0 border-b border-zinc-300 rounded-none bg-transparent focus:outline-none focus:border-zinc-900 transition-colors"
               >
                 <option value="">Catalog Pool Only</option>
                 {warehouses.map((w) => (
@@ -556,7 +799,7 @@ export function Products() {
             <div className="border border-slate-200 rounded-lg overflow-hidden max-h-[360px] overflow-y-auto">
               <Table>
                 <TableHeader>
-                  <TableRow className="bg-slate-50">
+                  <TableRow>
                     <TableHead className="w-8 text-center text-[11px]">#</TableHead>
                     <TableHead className="text-[11px]">Date &amp; MV#</TableHead>
                     <TableHead className="text-[11px]">Qty / Direction</TableHead>
@@ -653,8 +896,34 @@ export function Products() {
               <Input placeholder="e.g. HD-RAM-32GB" error={errors.sku?.message} {...register('sku')} />
             </div>
             <div className="space-y-1">
-              <Label>Category</Label>
-              <Input placeholder="Hardware, Software..." error={errors.category?.message} {...register('category')} />
+              <div className="flex items-center justify-between">
+                <Label>Category *</Label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCategoryFormError(null)
+                    setIsAddCategoryOpen(true)
+                  }}
+                  className="text-[11px] text-blue-600 hover:underline font-medium"
+                >
+                  + Add Category
+                </button>
+              </div>
+              <select
+                aria-label="Product Category"
+                className="w-full h-8 px-1 text-xs rounded-none border-0 border-b border-zinc-300 bg-transparent focus:outline-none focus:border-zinc-900 transition-colors"
+                {...register('category')}
+              >
+                <option value="">-- Select Category --</option>
+                {productCategories.map((cat) => (
+                  <option key={cat.id} value={cat.name}>
+                    {cat.name}{cat.code ? ` (${cat.code})` : ''}
+                  </option>
+                ))}
+              </select>
+              {errors.category?.message && (
+                <p className="text-xs text-rose-600">{errors.category.message}</p>
+              )}
             </div>
           </div>
 
@@ -699,6 +968,90 @@ export function Products() {
             </Button>
             <Button type="submit" isLoading={createMutation.isPending}>
               Save Product
+            </Button>
+          </DialogFooter>
+        </form>
+      </Dialog>
+
+      {/* Quick Add Category Modal */}
+      <Dialog
+        open={isAddCategoryOpen}
+        onClose={() => {
+          setIsAddCategoryOpen(false)
+          setCategoryFormError(null)
+        }}
+        maxWidth="max-w-md"
+      >
+        <DialogHeader>
+          <DialogTitle>Add Product Category</DialogTitle>
+          <DialogDescription>Create a new category and auto-select it for this product</DialogDescription>
+        </DialogHeader>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            const trimmedName = newCategoryName.trim()
+            if (!trimmedName) {
+              setCategoryFormError('Category name is required.')
+              return
+            }
+            setCategoryFormError(null)
+            createCategoryMutation.mutate({
+              name: trimmedName,
+              code: newCategoryCode.trim() || undefined,
+              description: newCategoryDescription.trim() || undefined,
+              status: 'active',
+            })
+          }}
+          className="space-y-4 py-4"
+        >
+          {categoryFormError && (
+            <div className="p-2.5 rounded-md text-xs bg-rose-50 text-rose-700 border border-rose-200 flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{categoryFormError}</span>
+            </div>
+          )}
+
+          <div className="space-y-1">
+            <Label>Category Name *</Label>
+            <Input
+              placeholder="e.g. Rack Enclosures"
+              value={newCategoryName}
+              onChange={(e) => setNewCategoryName(e.target.value)}
+              autoFocus
+            />
+          </div>
+
+          <div className="space-y-1">
+            <Label>Category Code (Optional)</Label>
+            <Input
+              placeholder="e.g. RACK (auto-generated if blank)"
+              value={newCategoryCode}
+              onChange={(e) => setNewCategoryCode(e.target.value.toUpperCase())}
+            />
+          </div>
+
+          <div className="space-y-1">
+            <Label>Description (Optional)</Label>
+            <Input
+              placeholder="Short description of this category"
+              value={newCategoryDescription}
+              onChange={(e) => setNewCategoryDescription(e.target.value)}
+            />
+          </div>
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setIsAddCategoryOpen(false)
+                setCategoryFormError(null)
+              }}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" isLoading={createCategoryMutation.isPending}>
+              Create & Select
             </Button>
           </DialogFooter>
         </form>

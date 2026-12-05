@@ -13,7 +13,7 @@ class CustomerController extends BaseController
     {
         $user = $request->getUser() ?? [];
         $page = max(1, (int) $request->query('page', 1));
-        $limit = max(1, min(100, (int) $request->query('limit', 10)));
+        $limit = max(1, min(20, (int) $request->query('limit', 10)));
         $search = trim((string) $request->query('search', ''));
 
         if ($request->query('all') === 'true') {

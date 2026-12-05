@@ -37,6 +37,8 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { PaginationControls } from '@/components/ui/pagination'
+import { useClientPagination } from '@/hooks/useClientPagination'
 import { Dialog, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
 import { AccessDeniedPage } from './AccessDeniedPage'
 import { isValidPhone, isValidEmail, sanitizePhoneInput, getPhoneError, getEmailError } from '@/lib/validation'
@@ -558,6 +560,21 @@ export function SalesPage() {
       })
     }, [leads, leadSearch, leadStatusFilter])
 
+    const clustersList = useMemo(() => clusterData?.clusters || [], [clusterData])
+    const filteredMilestones = useMemo(() => {
+      return milestoneStatusFilter === 'ALL'
+        ? milestones
+        : milestones.filter((ord) => ord.status === milestoneStatusFilter)
+    }, [milestones, milestoneStatusFilter])
+
+    const leadsPagination = useClientPagination(filteredLeads, 20)
+    const visitsPagination = useClientPagination(visits, 20)
+    const quotesPagination = useClientPagination(filteredQuotes, 20)
+    const clustersPagination = useClientPagination(clustersList, 20)
+    const tendersPagination = useClientPagination(tenders, 20)
+    const guaranteesPagination = useClientPagination(guarantees, 20)
+    const milestonesPagination = useClientPagination(filteredMilestones, 20)
+
     // Calculation for Multi-Item CPQ Quote Builder Simulator
     const liveQuoteSubtotal = useMemo(() => {
       return (newQuote.items || []).reduce(
@@ -819,18 +836,18 @@ export function SalesPage() {
 
               <div className="overflow-x-auto">
                 <Table className="min-w-[850px]">
-                  <TableHeader className="bg-zinc-50/80 border-b border-zinc-200">
+                  <TableHeader>
                     <TableRow>
-                      <TableHead className="w-10 text-center font-semibold text-zinc-600 text-[11px]">#</TableHead>
-                      <TableHead className="font-semibold text-zinc-600 text-[11px]">Lead #</TableHead>
-                      <TableHead className="font-semibold text-zinc-600 text-[11px]">Company & Contact</TableHead>
-                      <TableHead className="font-semibold text-zinc-600 text-[11px]">Sale Type</TableHead>
-                      <TableHead className="font-semibold text-zinc-600 text-[11px]">Product Class</TableHead>
-                      <TableHead className="font-semibold text-zinc-600 text-[11px] text-right">Est. Value</TableHead>
-                      <TableHead className="font-semibold text-zinc-600 text-[11px]">Assigned Rep</TableHead>
-                      <TableHead className="font-semibold text-zinc-600 text-[11px] text-center">Quotations</TableHead>
-                      <TableHead className="font-semibold text-zinc-600 text-[11px] text-center">Stage</TableHead>
-                      <TableHead className="text-right font-semibold text-zinc-600 text-[11px]">Action</TableHead>
+                      <TableHead className="w-10 text-center text-[11px]">#</TableHead>
+                      <TableHead className="text-[11px]">Lead #</TableHead>
+                      <TableHead className="text-[11px]">Company & Contact</TableHead>
+                      <TableHead className="text-[11px]">Sale Type</TableHead>
+                      <TableHead className="text-[11px]">Product Class</TableHead>
+                      <TableHead className="text-[11px] text-right">Est. Value</TableHead>
+                      <TableHead className="text-[11px]">Assigned Rep</TableHead>
+                      <TableHead className="text-[11px] text-center">Quotations</TableHead>
+                      <TableHead className="text-[11px] text-center">Stage</TableHead>
+                      <TableHead className="text-right text-[11px]">Action</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -847,10 +864,10 @@ export function SalesPage() {
                         </TableCell>
                       </TableRow>
                     ) : (
-                      filteredLeads.map((lead: SalesLead, idx: number) => (
+                      leadsPagination.paginatedItems.map((lead: SalesLead, idx: number) => (
                         <TableRow key={lead.id} className="hover:bg-zinc-50/60 transition-colors">
                           <TableCell className="text-center font-mono text-[11px] text-zinc-400 w-10">
-                            {idx + 1}
+                            {leadsPagination.offset + idx + 1}
                           </TableCell>
                           <TableCell className="font-mono text-xs font-semibold text-zinc-900">
                             {lead.lead_number}
@@ -930,6 +947,16 @@ export function SalesPage() {
                   </TableBody>
                 </Table>
               </div>
+              {leadsPagination.totalItems > 0 && (
+                <PaginationControls
+                  currentPage={leadsPagination.currentPage}
+                  totalPages={leadsPagination.totalPages}
+                  totalItems={leadsPagination.totalItems}
+                  limit={leadsPagination.limit}
+                  onPageChange={leadsPagination.setPage}
+                  onLimitChange={leadsPagination.setLimit}
+                />
+              )}
             </Card>
 
             {/* Sales Field Visits Log (MK-09) */}
@@ -946,16 +973,16 @@ export function SalesPage() {
 
               <div className="overflow-x-auto">
                 <Table className="min-w-[850px]">
-                  <TableHeader className="bg-zinc-50/80 border-b border-zinc-200">
+                  <TableHeader>
                     <TableRow>
-                      <TableHead className="w-10 text-center font-semibold text-zinc-600 text-[11px]">#</TableHead>
-                      <TableHead className="font-semibold text-zinc-600 text-[11px]">Visit Date</TableHead>
-                      <TableHead className="font-semibold text-zinc-600 text-[11px]">Customer & Location</TableHead>
-                      <TableHead className="font-semibold text-zinc-600 text-[11px]">Salesperson</TableHead>
-                      <TableHead className="font-semibold text-zinc-600 text-[11px]">Contact Person Met</TableHead>
-                      <TableHead className="font-semibold text-zinc-600 text-[11px]">GPS Coordinates</TableHead>
-                      <TableHead className="font-semibold text-zinc-600 text-[11px]">Discussion Notes</TableHead>
-                      <TableHead className="font-semibold text-zinc-600 text-[11px]">Next Follow-up</TableHead>
+                      <TableHead className="w-10 text-center text-[11px]">#</TableHead>
+                      <TableHead className="text-[11px]">Visit Date</TableHead>
+                      <TableHead className="text-[11px]">Customer & Location</TableHead>
+                      <TableHead className="text-[11px]">Salesperson</TableHead>
+                      <TableHead className="text-[11px]">Contact Person Met</TableHead>
+                      <TableHead className="text-[11px]">GPS Coordinates</TableHead>
+                      <TableHead className="text-[11px]">Discussion Notes</TableHead>
+                      <TableHead className="text-[11px]">Next Follow-up</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -972,10 +999,10 @@ export function SalesPage() {
                         </TableCell>
                       </TableRow>
                     ) : (
-                      visits.map((v: SalesVisit, idx: number) => (
+                      visitsPagination.paginatedItems.map((v: SalesVisit, idx: number) => (
                         <TableRow key={v.id} className="hover:bg-zinc-50/60 transition-colors">
                           <TableCell className="text-center font-mono text-[11px] text-zinc-400 w-10">
-                            {idx + 1}
+                            {visitsPagination.offset + idx + 1}
                           </TableCell>
                           <TableCell className="font-mono text-xs text-zinc-900">{v.visit_date}</TableCell>
                           <TableCell>
@@ -999,6 +1026,16 @@ export function SalesPage() {
                   </TableBody>
                 </Table>
               </div>
+              {visitsPagination.totalItems > 0 && (
+                <PaginationControls
+                  currentPage={visitsPagination.currentPage}
+                  totalPages={visitsPagination.totalPages}
+                  totalItems={visitsPagination.totalItems}
+                  limit={visitsPagination.limit}
+                  onPageChange={visitsPagination.setPage}
+                  onLimitChange={visitsPagination.setLimit}
+                />
+              )}
             </Card>
           </div>
         )}
@@ -1083,18 +1120,18 @@ export function SalesPage() {
             <Card className="border-zinc-200 shadow-2xs overflow-hidden">
               <div className="overflow-x-auto">
                 <Table className="min-w-[850px]">
-                  <TableHeader className="bg-zinc-50/80 border-b border-zinc-200">
+                  <TableHeader>
                     <TableRow>
-                      <TableHead className="w-10 text-center font-semibold text-zinc-600 text-[11px]">#</TableHead>
-                      <TableHead className="font-semibold text-zinc-600 text-[11px]">Quote #</TableHead>
-                      <TableHead className="font-semibold text-zinc-600 text-[11px]">Customer & Lead</TableHead>
-                      <TableHead className="font-semibold text-zinc-600 text-[11px]">Sale Type</TableHead>
-                      <TableHead className="font-semibold text-zinc-600 text-[11px] text-right">Final Amount</TableHead>
-                      <TableHead className="font-semibold text-zinc-600 text-[11px] text-right">Floor MSP</TableHead>
-                      <TableHead className="font-semibold text-zinc-600 text-[11px] text-right">Gross Margin</TableHead>
-                      <TableHead className="font-semibold text-zinc-600 text-[11px] text-center">MSP Floor Gate</TableHead>
-                      <TableHead className="font-semibold text-zinc-600 text-[11px] text-center">Approval Status</TableHead>
-                      <TableHead className="text-right font-semibold text-zinc-600 text-[11px]">Action</TableHead>
+                      <TableHead className="w-10 text-center text-[11px]">#</TableHead>
+                      <TableHead className="text-[11px]">Quote #</TableHead>
+                      <TableHead className="text-[11px]">Customer & Lead</TableHead>
+                      <TableHead className="text-[11px]">Sale Type</TableHead>
+                      <TableHead className="text-[11px] text-right">Final Amount</TableHead>
+                      <TableHead className="text-[11px] text-right">Floor MSP</TableHead>
+                      <TableHead className="text-[11px] text-right">Gross Margin</TableHead>
+                      <TableHead className="text-[11px] text-center">MSP Floor Gate</TableHead>
+                      <TableHead className="text-[11px] text-center">Approval Status</TableHead>
+                      <TableHead className="text-right text-[11px]">Action</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -1113,10 +1150,10 @@ export function SalesPage() {
                         </TableCell>
                       </TableRow>
                     ) : (
-                      filteredQuotes.map((q: SalesQuotation, idx: number) => (
+                      quotesPagination.paginatedItems.map((q: SalesQuotation, idx: number) => (
                         <TableRow key={q.id} className="hover:bg-zinc-50/60 transition-colors">
                           <TableCell className="text-center font-mono text-[11px] text-zinc-400 w-10">
-                            {idx + 1}
+                            {quotesPagination.offset + idx + 1}
                           </TableCell>
                           <TableCell className="font-mono text-xs font-semibold text-zinc-900">
                             <Link
@@ -1260,6 +1297,16 @@ export function SalesPage() {
                   </TableBody>
               </Table>
               </div>
+              {quotesPagination.totalItems > 0 && (
+                <PaginationControls
+                  currentPage={quotesPagination.currentPage}
+                  totalPages={quotesPagination.totalPages}
+                  totalItems={quotesPagination.totalItems}
+                  limit={quotesPagination.limit}
+                  onPageChange={quotesPagination.setPage}
+                  onLimitChange={quotesPagination.setLimit}
+                />
+              )}
             </Card>
           </div>
         )}
@@ -1337,16 +1384,16 @@ export function SalesPage() {
             <Card className="border-zinc-200 shadow-2xs overflow-hidden">
               <div className="overflow-x-auto">
                 <Table className="min-w-[850px]">
-                  <TableHeader className="bg-zinc-50/80 border-b border-zinc-200">
+                  <TableHeader>
                     <TableRow>
-                      <TableHead className="w-10 text-center font-semibold text-zinc-600 text-[11px]">#</TableHead>
-                      <TableHead className="font-semibold text-zinc-600 text-[11px]">Cluster Code</TableHead>
-                      <TableHead className="font-semibold text-zinc-600 text-[11px]">End Client / PSU</TableHead>
-                      <TableHead className="font-semibold text-zinc-600 text-[11px]">Project Scope</TableHead>
-                      <TableHead className="font-semibold text-zinc-600 text-[11px] text-right">Est. Deal Value</TableHead>
-                      <TableHead className="font-semibold text-zinc-600 text-[11px]">Participating System Integrators</TableHead>
-                      <TableHead className="font-semibold text-zinc-600 text-[11px] text-center">Clustered Outcome</TableHead>
-                      <TableHead className="font-semibold text-zinc-600 text-[11px] text-right">Action</TableHead>
+                      <TableHead className="w-10 text-center text-[11px]">#</TableHead>
+                      <TableHead className="text-[11px]">Cluster Code</TableHead>
+                      <TableHead className="text-[11px]">End Client / PSU</TableHead>
+                      <TableHead className="text-[11px]">Project Scope</TableHead>
+                      <TableHead className="text-[11px] text-right">Est. Deal Value</TableHead>
+                      <TableHead className="text-[11px]">Participating System Integrators</TableHead>
+                      <TableHead className="text-[11px] text-center">Clustered Outcome</TableHead>
+                      <TableHead className="text-[11px] text-right">Action</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -1356,17 +1403,17 @@ export function SalesPage() {
                           Loading clusters...
                         </TableCell>
                       </TableRow>
-                    ) : !clusterData?.clusters?.length ? (
+                    ) : clustersList.length === 0 ? (
                       <TableRow>
                         <TableCell colSpan={8} className="text-center py-8 text-zinc-400 text-xs">
                           No SI RFP clusters registered yet. Click &quot;Register SI RFP Cluster&quot; to log competing bids for a tender.
                         </TableCell>
                       </TableRow>
                     ) : (
-                      clusterData.clusters.map((c: SiRfpCluster, idx: number) => (
+                      clustersPagination.paginatedItems.map((c: SiRfpCluster, idx: number) => (
                         <TableRow key={c.id} className="hover:bg-zinc-50/60 transition-colors">
                           <TableCell className="text-center font-mono text-[11px] text-zinc-400 w-10">
-                            {idx + 1}
+                            {clustersPagination.offset + idx + 1}
                           </TableCell>
                           <TableCell className="font-mono text-xs font-semibold text-zinc-900">
                             {c.cluster_code}
@@ -1434,6 +1481,16 @@ export function SalesPage() {
                   </TableBody>
               </Table>
               </div>
+              {clustersPagination.totalItems > 0 && (
+                <PaginationControls
+                  currentPage={clustersPagination.currentPage}
+                  totalPages={clustersPagination.totalPages}
+                  totalItems={clustersPagination.totalItems}
+                  limit={clustersPagination.limit}
+                  onPageChange={clustersPagination.setPage}
+                  onLimitChange={clustersPagination.setLimit}
+                />
+              )}
             </Card>
           </div>
         )}
@@ -1469,17 +1526,17 @@ export function SalesPage() {
 
               <div className="overflow-x-auto">
                 <Table className="min-w-[850px]">
-                  <TableHeader className="bg-zinc-50/80 border-b border-zinc-200">
+                  <TableHeader>
                     <TableRow>
-                      <TableHead className="w-10 text-center font-semibold text-zinc-600 text-[11px]">#</TableHead>
-                      <TableHead className="font-semibold text-zinc-600 text-[11px]">Tender Ref #</TableHead>
-                      <TableHead className="font-semibold text-zinc-600 text-[11px]">Issuing Authority & Title</TableHead>
-                      <TableHead className="font-semibold text-zinc-600 text-[11px] text-right">Est. Value</TableHead>
-                      <TableHead className="font-semibold text-zinc-600 text-[11px]">Quote Strategy</TableHead>
-                      <TableHead className="font-semibold text-zinc-600 text-[11px]">Submission Due</TableHead>
-                      <TableHead className="font-semibold text-zinc-600 text-[11px] text-center">Status</TableHead>
-                      <TableHead className="font-semibold text-zinc-600 text-[11px]">L1 Winner & Price</TableHead>
-                      <TableHead className="font-semibold text-zinc-600 text-[11px] text-right">Action</TableHead>
+                      <TableHead className="w-10 text-center text-[11px]">#</TableHead>
+                      <TableHead className="text-[11px]">Tender Ref #</TableHead>
+                      <TableHead className="text-[11px]">Issuing Authority & Title</TableHead>
+                      <TableHead className="text-[11px] text-right">Est. Value</TableHead>
+                      <TableHead className="text-[11px]">Quote Strategy</TableHead>
+                      <TableHead className="text-[11px]">Submission Due</TableHead>
+                      <TableHead className="text-[11px] text-center">Status</TableHead>
+                      <TableHead className="text-[11px]">L1 Winner & Price</TableHead>
+                      <TableHead className="text-[11px] text-right">Action</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -1496,10 +1553,10 @@ export function SalesPage() {
                         </TableCell>
                       </TableRow>
                     ) : (
-                      tenders.map((t: TenderRecord, idx: number) => (
+                      tendersPagination.paginatedItems.map((t: TenderRecord, idx: number) => (
                         <TableRow key={t.id} className="hover:bg-zinc-50/60 transition-colors">
                           <TableCell className="text-center font-mono text-[11px] text-zinc-400 w-10 whitespace-nowrap">
-                            {idx + 1}
+                            {tendersPagination.offset + idx + 1}
                           </TableCell>
                           <TableCell className="font-mono text-xs font-semibold text-zinc-900 whitespace-nowrap">
                             {t.tender_ref_no}
@@ -1582,6 +1639,16 @@ export function SalesPage() {
                   </TableBody>
                 </Table>
               </div>
+              {tendersPagination.totalItems > 0 && (
+                <PaginationControls
+                  currentPage={tendersPagination.currentPage}
+                  totalPages={tendersPagination.totalPages}
+                  totalItems={tendersPagination.totalItems}
+                  limit={tendersPagination.limit}
+                  onPageChange={tendersPagination.setPage}
+                  onLimitChange={tendersPagination.setLimit}
+                />
+              )}
             </Card>
 
             {/* Active Bank Guarantees & EMD Register */}
@@ -1600,16 +1667,16 @@ export function SalesPage() {
 
               <div className="overflow-x-auto">
                 <Table className="min-w-[850px]">
-                  <TableHeader className="bg-zinc-50/80 border-b border-zinc-200">
+                  <TableHeader>
                     <TableRow>
-                      <TableHead className="w-10 text-center font-semibold text-zinc-600 text-[11px]">#</TableHead>
-                      <TableHead className="font-semibold text-zinc-600 text-[11px]">Tender Ref #</TableHead>
-                      <TableHead className="font-semibold text-zinc-600 text-[11px]">Type</TableHead>
-                      <TableHead className="font-semibold text-zinc-600 text-[11px] text-right">BG Amount</TableHead>
-                      <TableHead className="font-semibold text-zinc-600 text-[11px]">Issuing Bank & BG #</TableHead>
-                      <TableHead className="font-semibold text-zinc-600 text-[11px]">Expiry Date</TableHead>
-                      <TableHead className="font-semibold text-zinc-600 text-[11px] text-center">Alert Status</TableHead>
-                      <TableHead className="font-semibold text-zinc-600 text-[11px] text-center">Status</TableHead>
+                      <TableHead className="w-10 text-center text-[11px]">#</TableHead>
+                      <TableHead className="text-[11px]">Tender Ref #</TableHead>
+                      <TableHead className="text-[11px]">Type</TableHead>
+                      <TableHead className="text-[11px] text-right">BG Amount</TableHead>
+                      <TableHead className="text-[11px]">Issuing Bank & BG #</TableHead>
+                      <TableHead className="text-[11px]">Expiry Date</TableHead>
+                      <TableHead className="text-[11px] text-center">Alert Status</TableHead>
+                      <TableHead className="text-[11px] text-center">Status</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -1620,10 +1687,10 @@ export function SalesPage() {
                         </TableCell>
                       </TableRow>
                     ) : (
-                      guarantees.map((g: TenderGuarantee, idx: number) => (
+                      guaranteesPagination.paginatedItems.map((g: TenderGuarantee, idx: number) => (
                         <TableRow key={g.id} className="hover:bg-zinc-50/60 transition-colors">
                           <TableCell className="text-center font-mono text-[11px] text-zinc-400 w-10">
-                            {idx + 1}
+                            {guaranteesPagination.offset + idx + 1}
                           </TableCell>
                           <TableCell className="font-mono text-xs font-medium text-zinc-900">
                             {g.tender_ref_no}
@@ -1664,6 +1731,16 @@ export function SalesPage() {
                   </TableBody>
                 </Table>
               </div>
+              {guaranteesPagination.totalItems > 0 && (
+                <PaginationControls
+                  currentPage={guaranteesPagination.currentPage}
+                  totalPages={guaranteesPagination.totalPages}
+                  totalItems={guaranteesPagination.totalItems}
+                  limit={guaranteesPagination.limit}
+                  onPageChange={guaranteesPagination.setPage}
+                  onLimitChange={guaranteesPagination.setLimit}
+                />
+              )}
             </Card>
           </div>
         )}
@@ -1671,12 +1748,7 @@ export function SalesPage() {
         {/* ===================================================================== */}
         {/* TAB 5: ORDER MILESTONES & 1-CLICK AUDIT PACKAGE                      */}
         {/* ===================================================================== */}
-        {activeTab === 'milestones' && (() => {
-          const filteredMilestones =
-            milestoneStatusFilter === 'ALL'
-              ? milestones
-              : milestones.filter((ord) => ord.status === milestoneStatusFilter)
-          return (
+        {activeTab === 'milestones' && (
           <div className="space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
@@ -1711,15 +1783,15 @@ export function SalesPage() {
             <Card className="border-zinc-200 shadow-2xs overflow-hidden">
               <div className="overflow-x-auto">
                 <Table className="min-w-[920px]">
-                  <TableHeader className="bg-zinc-50/80 border-b border-zinc-200">
+                  <TableHeader>
                     <TableRow>
-                      <TableHead className="w-10 text-center font-semibold text-zinc-600 text-[11px]">#</TableHead>
-                      <TableHead className="font-semibold text-zinc-600 text-[11px]">Order #</TableHead>
-                      <TableHead className="font-semibold text-zinc-600 text-[11px]">Status</TableHead>
-                      <TableHead className="font-semibold text-zinc-600 text-[11px]">Customer</TableHead>
-                      <TableHead className="font-semibold text-zinc-600 text-[11px] text-right">Grand Total</TableHead>
-                      <TableHead className="font-semibold text-zinc-600 text-[11px]">6-Stage Milestone Progress</TableHead>
-                      <TableHead className="text-right font-semibold text-zinc-600 text-[11px]">Action</TableHead>
+                      <TableHead className="w-10 text-center text-[11px]">#</TableHead>
+                      <TableHead className="text-[11px]">Order #</TableHead>
+                      <TableHead className="text-[11px]">Status</TableHead>
+                      <TableHead className="text-[11px]">Customer</TableHead>
+                      <TableHead className="text-[11px] text-right">Grand Total</TableHead>
+                      <TableHead className="text-[11px]">6-Stage Milestone Progress</TableHead>
+                      <TableHead className="text-right text-[11px]">Action</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -1736,10 +1808,10 @@ export function SalesPage() {
                         </TableCell>
                       </TableRow>
                     ) : (
-                      filteredMilestones.map((ord: OrderWithMilestones, idx: number) => (
+                      milestonesPagination.paginatedItems.map((ord: OrderWithMilestones, idx: number) => (
                         <TableRow key={ord.id} className="hover:bg-zinc-50/60 transition-colors">
                           <TableCell className="text-center font-mono text-[11px] text-zinc-400 w-10">
-                            {idx + 1}
+                            {milestonesPagination.offset + idx + 1}
                           </TableCell>
                           <TableCell className="font-mono text-xs font-semibold text-zinc-900">
                             {ord.order_number}
@@ -1813,10 +1885,19 @@ export function SalesPage() {
                   </TableBody>
               </Table>
               </div>
+              {milestonesPagination.totalItems > 0 && (
+                <PaginationControls
+                  currentPage={milestonesPagination.currentPage}
+                  totalPages={milestonesPagination.totalPages}
+                  totalItems={milestonesPagination.totalItems}
+                  limit={milestonesPagination.limit}
+                  onPageChange={milestonesPagination.setPage}
+                  onLimitChange={milestonesPagination.setLimit}
+                />
+              )}
             </Card>
           </div>
-          )
-        })()}
+        )}
 
         {/* ===================================================================== */}
         {/* MODAL 1: NEW LEAD CAPTURE                                             */}

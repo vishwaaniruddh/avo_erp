@@ -41,7 +41,7 @@ class CustomerService
     {
         $pdo = Database::getConnection();
         $page = max(1, $page);
-        $limit = max(1, min(100, $limit));
+        $limit = max(1, min(20, $limit));
         $offset = ($page - 1) * $limit;
 
         $where = '1=1';

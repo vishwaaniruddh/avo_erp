@@ -20,6 +20,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { PaginationControls } from '@/components/ui/pagination'
+import { useClientPagination } from '@/hooks/useClientPagination'
 import { Dialog, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
 import type { EmailTemplate } from '@/types'
 
@@ -159,6 +161,8 @@ export function EmailTemplatesPage() {
     })
   }, [templates, search, selectedCategory])
 
+  const templatesPagination = useClientPagination(filteredTemplates, 20)
+
   return (
     <div className="space-y-4">
       {/* Header */}
@@ -279,16 +283,16 @@ export function EmailTemplatesPage() {
       <Card className="border-zinc-200 shadow-2xs overflow-hidden">
         <div className="overflow-x-auto">
           <Table className="min-w-[700px]">
-            <TableHeader className="bg-zinc-50/80 border-b border-zinc-200">
+            <TableHeader>
               <TableRow>
-                <TableHead className="font-semibold text-zinc-600 text-[11px] w-10 text-center">#</TableHead>
-                <TableHead className="font-semibold text-zinc-600 text-[11px]">Template Key</TableHead>
-                <TableHead className="font-semibold text-zinc-600 text-[11px]">Template Name</TableHead>
-                <TableHead className="font-semibold text-zinc-600 text-[11px]">Category</TableHead>
-                <TableHead className="font-semibold text-zinc-600 text-[11px]">Subject Line</TableHead>
-                <TableHead className="font-semibold text-zinc-600 text-[11px]">Available Variables</TableHead>
-                <TableHead className="font-semibold text-zinc-600 text-[11px] text-center">Status</TableHead>
-                <TableHead className="text-right font-semibold text-zinc-600 text-[11px]">Action</TableHead>
+                <TableHead className="text-[11px] w-10 text-center">#</TableHead>
+                <TableHead className="text-[11px]">Template Key</TableHead>
+                <TableHead className="text-[11px]">Template Name</TableHead>
+                <TableHead className="text-[11px]">Category</TableHead>
+                <TableHead className="text-[11px]">Subject Line</TableHead>
+                <TableHead className="text-[11px]">Available Variables</TableHead>
+                <TableHead className="text-[11px] text-center">Status</TableHead>
+                <TableHead className="text-right text-[11px]">Action</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -305,10 +309,10 @@ export function EmailTemplatesPage() {
                   </TableCell>
                 </TableRow>
               ) : (
-                filteredTemplates.map((item, idx) => (
+                templatesPagination.paginatedItems.map((item, idx) => (
                   <TableRow key={item.id} className="hover:bg-zinc-50/60 border-b border-zinc-100 transition-colors">
                     <TableCell className="text-center font-mono text-[11px] text-zinc-400 whitespace-nowrap">
-                      {idx + 1}
+                      {templatesPagination.offset + idx + 1}
                     </TableCell>
                     <TableCell className="whitespace-nowrap font-mono text-[11px] font-medium text-zinc-900">
                       {item.template_key}
@@ -379,6 +383,16 @@ export function EmailTemplatesPage() {
             </TableBody>
           </Table>
         </div>
+        {templatesPagination.totalItems > 0 && (
+          <PaginationControls
+            currentPage={templatesPagination.currentPage}
+            totalPages={templatesPagination.totalPages}
+            totalItems={templatesPagination.totalItems}
+            limit={templatesPagination.limit}
+            onPageChange={templatesPagination.setPage}
+            onLimitChange={templatesPagination.setLimit}
+          />
+        )}
       </Card>
 
       {/* Create / Edit Dialog */}

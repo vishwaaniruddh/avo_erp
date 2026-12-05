@@ -31,6 +31,8 @@ abstract class BaseModel
 
     public static function paginate(int $page = 1, int $limit = 10, string $where = '1=1', array $params = [], string $orderBy = 'id DESC'): array
     {
+        $page = max(1, $page);
+        $limit = max(1, min(20, $limit));
         $offset = ($page - 1) * $limit;
         $pdo = self::getPdo();
 

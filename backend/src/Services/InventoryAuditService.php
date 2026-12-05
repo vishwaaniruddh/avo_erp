@@ -138,7 +138,7 @@ class InventoryAuditService
         self::backfillIfEmpty($pdo);
 
         $page = max(1, (int)($filters['page'] ?? 1));
-        $limit = max(1, min(200, (int)($filters['limit'] ?? 25)));
+        $limit = max(1, min(20, (int)($filters['limit'] ?? 20)));
         $offset = ($page - 1) * $limit;
 
         $where = '1=1';

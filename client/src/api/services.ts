@@ -26,9 +26,16 @@ import type {
   InventoryAuditLedgerResponse,
   InventoryReconciliationRow,
   ProductAuditTimeline,
+  ProductCategory,
   EmailTemplate,
   Invoice,
   Order,
+  SupplyType,
+  CustomerStateGstin,
+  CreditScreeningResult,
+  SoTallySyncQueueItem,
+  SoAssetAllocation,
+  EpcMilestone,
   OrderWithMilestones,
   PaginatedMasterResponse,
   PaginatedResult,
@@ -221,7 +228,16 @@ export const dashboardApi = {
 }
 
 export const productApi = {
-  getAll: async (params?: { page?: number; limit?: number; search?: string; all?: boolean }) => {
+  getAll: async (params?: {
+    page?: number
+    limit?: number
+    search?: string
+    category?: string
+    stock_status?: string
+    unit?: string
+    sort?: string
+    all?: boolean
+  }) => {
     const res = (await api.get('/products', { params })) as unknown as ApiResponse<
       PaginatedResult<Product> | Product[]
     >
@@ -946,6 +962,25 @@ export const inventoryApi = {
     const res = (await api.post('/inventory/audit/reconcile', data)) as unknown as ApiResponse<InventoryStockMovement>
     return res.data!
   },
+  getCategories: async (params?: { status?: string; search?: string }) => {
+    const res = (await api.get('/inventory/categories', { params })) as unknown as ApiResponse<ProductCategory[]>
+    return res.data || []
+  },
+  createCategory: async (data: { name: string; code?: string; description?: string; status?: 'active' | 'inactive' }) => {
+    const res = (await api.post('/inventory/categories', data)) as unknown as ApiResponse<ProductCategory>
+    return res.data!
+  },
+  updateCategory: async (
+    id: number,
+    data: { name?: string; code?: string; description?: string; status?: 'active' | 'inactive' }
+  ) => {
+    const res = (await api.put(`/inventory/categories/${id}`, data)) as unknown as ApiResponse<ProductCategory>
+    return res.data!
+  },
+  deleteCategory: async (id: number) => {
+    const res = (await api.delete(`/inventory/categories/${id}`)) as unknown as ApiResponse<null>
+    return res.data
+  },
 }
 
 export const siteSettingsApi = {
@@ -955,6 +990,187 @@ export const siteSettingsApi = {
   },
   update: async (data: Partial<SiteSettings>) => {
     const res = (await api.put('/site-settings', data)) as unknown as ApiResponse<SiteSettings>
+    return res.data!
+  },
+}
+
+export const tablePreferenceApi = {
+  getAll: async (): Promise<Record<string, string[]>> => {
+    const res = (await api.get('/user/table-preferences')) as unknown as ApiResponse<{
+      preferences?: Record<string, string[]>
+    }>
+    return res.data?.preferences || {}
+  },
+  save: async (table_key: string, hidden_columns: string[]) => {
+    const res = (await api.put('/user/table-preferences', { table_key, hidden_columns })) as unknown as ApiResponse<{
+      table_key: string
+      hidden_columns: string[]
+    }>
+    return res.data!
+  },
+}
+
+export interface M4SupplyTypeMeta {
+  label: string
+  zero_value_opex: boolean
+  po_exempt: boolean
+  requires_cfo_epc: boolean
+  accounting_treatment: string
+  voucher_type: string
+}
+
+export const salesOrderM4Api = {
+  getMetadata: async () => {
+    const res = (await api.get('/sales/orders/m4/metadata')) as unknown as ApiResponse<{
+      supply_types: Record<string, M4SupplyTypeMeta>
+      states: { id: number; name: string; code: string }[]
+      tally_online: boolean
+    }>
+    return res.data!
+  },
+  getAll: async (params?: { page?: number; limit?: number; status?: string; supply_type?: string; search?: string }) => {
+    const res = (await api.get('/sales/orders/m4', { params })) as unknown as ApiResponse<
+      PaginatedResult<Order> & {
+        summary?: {
+          total_orders: number
+          on_hold_count: number
+          zero_value_count: number
+          solar_epc_count: number
+          tally_pending_count: number
+          watchlist_alerts: number
+          tally_online: number
+        }
+      }
+    >
+    return res.data!
+  },
+  getById: async (id: number) => {
+    const res = (await api.get(`/sales/orders/m4/${id}`)) as unknown as ApiResponse<Order>
+    return res.data!
+  },
+  create: async (payload: {
+    supply_type: SupplyType | string
+    customer_id: number
+    items: { product_id: number; quantity: number; unit_price?: number; target_site_code?: string; target_site_name?: string }[]
+    discount_amount?: number
+    place_of_supply_state_id?: number
+    place_of_supply_state?: string
+    place_of_supply_code?: string
+    buyer_gstin?: string
+    save_gstin_default?: boolean
+    consignee_name?: string
+    consignee_address?: string
+    consignee_city?: string
+    consignee_state?: string
+    consignee_pincode?: string
+    consignee_contact?: string
+    consignee_phone?: string
+    payment_terms?: string
+    customer_po_number?: string
+    customer_po_date?: string
+    customer_po_file_name?: string
+    customer_po_file_data?: string
+    delivery_mode?: string
+    installation_scope?: string
+    has_buyback?: boolean
+    buyback_old_equipment_model?: string
+    buyback_qty?: number
+    buyback_scrap_credit?: number
+    buyback_notes?: string
+    is_solar_epc?: boolean
+    epc_milestones?: EpcMilestone[]
+    is_zero_value_opex?: boolean
+    manual_hold_reason?: string
+    manual_hold_notes?: string
+    notes?: string
+  }) => {
+    const res = (await api.post('/sales/orders/m4', payload)) as unknown as ApiResponse<Order>
+    return res.data!
+  },
+  screenCredit: async (payload: {
+    customer_id: number
+    order_amount: number
+    supply_type: string
+    is_zero_value_opex?: boolean
+  }) => {
+    const res = (await api.post('/sales/orders/credit-screen', payload)) as unknown as ApiResponse<CreditScreeningResult>
+    return res.data!
+  },
+  getCustomerStateGstins: async (customerId: number) => {
+    const res = (await api.get(`/sales/customers/${customerId}/state-gstins`)) as unknown as ApiResponse<
+      CustomerStateGstin[]
+    >
+    return res.data || []
+  },
+  saveCustomerStateGstin: async (
+    customerId: number,
+    payload: { state_code: string; state_name: string; gstin: string; is_default?: boolean }
+  ) => {
+    const res = (await api.post(`/sales/customers/${customerId}/state-gstins`, payload)) as unknown as ApiResponse<
+      CustomerStateGstin[]
+    >
+    return res.data || []
+  },
+  generateRecurring: async (payload?: { billing_period?: string; source_order_id?: number }) => {
+    const res = (await api.post('/sales/orders/m4/recurring/generate', payload || {})) as unknown as ApiResponse<{
+      billing_period: string
+      created_count: number
+      skipped_count: number
+      orders: Order[]
+      message: string
+    }>
+    return res.data!
+  },
+  cfoOverride: async (orderId: number, reason: string) => {
+    const res = (await api.post(`/sales/orders/${orderId}/cfo-override`, { reason })) as unknown as ApiResponse<Order>
+    return res.data!
+  },
+  placeHold: async (orderId: number, hold_reason: string, hold_notes: string) => {
+    const res = (await api.post(`/sales/orders/${orderId}/hold`, { hold_reason, hold_notes })) as unknown as ApiResponse<Order>
+    return res.data!
+  },
+  releaseHold: async (orderId: number, payload?: { customer_po_number?: string; notes?: string }) => {
+    const res = (await api.post(`/sales/orders/${orderId}/release-hold`, payload || {})) as unknown as ApiResponse<Order>
+    return res.data!
+  },
+  getSlaWatchlist: async (params?: { page?: number; limit?: number }) => {
+    const res = (await api.get('/sales/orders/sla-watchlist', { params })) as unknown as ApiResponse<PaginatedResult<Order>>
+    return res.data!
+  },
+  getTallyOutbox: async (params?: { page?: number; limit?: number; sync_status?: string }) => {
+    const res = (await api.get('/sales/orders/tally-outbox', { params })) as unknown as ApiResponse<
+      PaginatedResult<SoTallySyncQueueItem> & {
+        tally_online: boolean
+        stats: {
+          queued_count: number
+          retrying_count: number
+          synced_count: number
+          failed_count: number
+        }
+      }
+    >
+    return res.data!
+  },
+  toggleTallyOnline: async (tally_online: boolean) => {
+    const res = (await api.post('/sales/orders/tally-outbox/toggle', { tally_online })) as unknown as ApiResponse<{
+      tally_online: boolean
+    }>
+    return res.data!
+  },
+  flushTallyOutbox: async () => {
+    const res = (await api.post('/sales/orders/tally-outbox/flush')) as unknown as ApiResponse<{
+      tally_online: boolean
+      processed_count: number
+      synced_count: number
+      retried_count: number
+      message: string
+    }>
+    return res.data!
+  },
+  getOpexAllocations: async (params?: { page?: number; limit?: number; supply_type?: string }) => {
+    const res = (await api.get('/sales/orders/opex-allocations', { params })) as unknown as ApiResponse<
+      PaginatedResult<SoAssetAllocation>
+    >
     return res.data!
   },
 }

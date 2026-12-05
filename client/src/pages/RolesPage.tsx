@@ -18,6 +18,8 @@ import { identityApi } from '@/api/services'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { PaginationControls } from '@/components/ui/pagination'
+import { useClientPagination } from '@/hooks/useClientPagination'
 import type { ArchetypeRole, User } from '@/types'
 
 export function RolesPage() {
@@ -36,6 +38,7 @@ export function RolesPage() {
 
   const roleTypes = rolesData?.role_types || {}
   const archetypes: ArchetypeRole[] = rolesData?.archetypes || []
+  const archPagination = useClientPagination(archetypes, 20)
 
   // Count active users per role type
   const userCounts = users.reduce((acc: Record<string, number>, u: User) => {
@@ -170,23 +173,23 @@ export function RolesPage() {
         <Card className="border-zinc-200 shadow-2xs overflow-hidden">
           <div className="overflow-x-auto">
             <Table className="min-w-[700px]">
-              <TableHeader className="bg-zinc-50/80 border-b border-zinc-200">
+              <TableHeader>
                 <TableRow>
-                  <TableHead className="font-semibold text-zinc-600 text-[11px] w-10 text-center">#</TableHead>
-                  <TableHead className="font-semibold text-zinc-600 text-[11px]">Archetype Title</TableHead>
-                  <TableHead className="font-semibold text-zinc-600 text-[11px]">Role Type</TableHead>
-                  <TableHead className="font-semibold text-zinc-600 text-[11px]">Scope</TableHead>
-                  <TableHead className="font-semibold text-zinc-600 text-[11px] text-center">Level</TableHead>
-                  <TableHead className="font-semibold text-zinc-600 text-[11px]">Department</TableHead>
-                  <TableHead className="font-semibold text-zinc-600 text-[11px]">Sample User</TableHead>
+                  <TableHead className="text-[11px] w-10 text-center">#</TableHead>
+                  <TableHead className="text-[11px]">Archetype Title</TableHead>
+                  <TableHead className="text-[11px]">Role Type</TableHead>
+                  <TableHead className="text-[11px]">Scope</TableHead>
+                  <TableHead className="text-[11px] text-center">Level</TableHead>
+                  <TableHead className="text-[11px]">Department</TableHead>
+                  <TableHead className="text-[11px]">Sample User</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {archetypes.map((arch: ArchetypeRole, idx: number) => {
+                {archPagination.paginatedItems.map((arch: ArchetypeRole, idx: number) => {
                   return (
                     <TableRow key={idx} className="hover:bg-zinc-50/60 transition-colors">
                       <TableCell className="text-center font-mono text-[11px] text-zinc-400 w-10">
-                        {idx + 1}
+                        {archPagination.offset + idx + 1}
                       </TableCell>
                       <TableCell className="font-medium text-zinc-900 text-xs">
                         {arch.title}
@@ -224,6 +227,16 @@ export function RolesPage() {
               </TableBody>
             </Table>
           </div>
+          {archPagination.totalItems > 0 && (
+            <PaginationControls
+              currentPage={archPagination.currentPage}
+              totalPages={archPagination.totalPages}
+              totalItems={archPagination.totalItems}
+              limit={archPagination.limit}
+              onPageChange={archPagination.setPage}
+              onLimitChange={archPagination.setLimit}
+            />
+          )}
         </Card>
       )}
     </div>

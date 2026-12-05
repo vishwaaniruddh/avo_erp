@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { ShieldCheck, Lock, Mail, AlertCircle, ArrowRight } from 'lucide-react'
+import { ShieldCheck, Lock, Mail, AlertCircle, ArrowRight, Eye, EyeOff, KeyRound } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -13,8 +13,8 @@ import { useAuthStore } from '@/store/authStore'
 import { useSiteSettingsStore } from '@/store/siteSettingsStore'
 
 const loginSchema = z.object({
-  email: z.string().email('Please enter a valid email address'),
-  password: z.string().min(4, 'Password must be at least 4 characters'),
+  email: z.string().min(2, 'Please enter a valid email address or User ID'),
+  password: z.string().min(3, 'Password is required'),
 })
 
 type LoginFormValues = z.infer<typeof loginSchema>
@@ -25,6 +25,7 @@ export function Login() {
   const { settings: siteSettings, loadSettings } = useSiteSettingsStore()
   const [serverError, setServerError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
 
   useEffect(() => {
     loadSettings()
@@ -38,10 +39,16 @@ export function Login() {
   } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
     defaultValues: {
-      email: 'admin@avoerp.com',
-      password: 'admin123',
+      email: 'masteradmin',
+      password: '24UDVk8tu$',
     },
   })
+
+  const fillTempAdmin = () => {
+    setValue('email', 'masteradmin', { shouldValidate: true })
+    setValue('password', '24UDVk8tu$', { shouldValidate: true })
+    setServerError(null)
+  }
 
   const onSubmit = async (values: LoginFormValues) => {
     setServerError(null)
@@ -99,13 +106,14 @@ export function Login() {
 
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-3">
               <div className="space-y-1">
-                <Label htmlFor="email" className="text-xs font-medium text-zinc-700">Email Address</Label>
+                <Label htmlFor="email" className="text-xs font-medium text-zinc-700">Email Address or User ID</Label>
                 <div className="relative">
                   <Mail className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-zinc-400" />
                   <Input
                     id="email"
-                    type="email"
-                    placeholder="name@company.com"
+                    type="text"
+                    autoComplete="username"
+                    placeholder="masteradmin or vijay3208"
                     className="pl-8 text-xs h-8 bg-zinc-50/50 border-zinc-200"
                     error={errors.email?.message}
                     {...register('email')}
@@ -119,12 +127,22 @@ export function Login() {
                   <Lock className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-zinc-400" />
                   <Input
                     id="password"
-                    type="password"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
                     placeholder="••••••••"
-                    className="pl-8 text-xs h-8 bg-zinc-50/50 border-zinc-200"
+                    className="pl-8 pr-8 text-xs h-8 bg-zinc-50/50 border-zinc-200"
                     error={errors.password?.message}
                     {...register('password')}
                   />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    title={showPassword ? 'Hide password' : 'Show password'}
+                    className="absolute right-2.5 top-2 text-zinc-400 hover:text-zinc-700 cursor-pointer p-0.5"
+                  >
+                    {showPassword ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                  </button>
                 </div>
               </div>
 
@@ -137,6 +155,31 @@ export function Login() {
                 <ArrowRight className="w-3.5 h-3.5 ml-1.5" />
               </Button>
             </form>
+
+            {/* Temporary Dev Admin Credentials Box */}
+            <div className="mt-4 pt-3 border-t border-zinc-100">
+              <div className="p-2.5 rounded-md bg-amber-50/70 border border-amber-200/80 text-[11px] text-zinc-700">
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="font-semibold text-amber-900 inline-flex items-center gap-1 uppercase tracking-wider text-[10px]">
+                    <KeyRound className="w-3 h-3 text-amber-700" />
+                    Temporary Admin Access
+                  </span>
+                  <button
+                    type="button"
+                    onClick={fillTempAdmin}
+                    className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 cursor-pointer transition-colors"
+                  >
+                    Use Credentials
+                  </button>
+                </div>
+                <div className="grid grid-cols-[64px_1fr] gap-y-0.5 font-mono text-[11px]">
+                  <span className="text-zinc-500 font-sans">User ID:</span>
+                  <span className="font-semibold text-zinc-900 select-all">masteradmin</span>
+                  <span className="text-zinc-500 font-sans">Password:</span>
+                  <span className="font-semibold text-zinc-900 select-all">24UDVk8tu$</span>
+                </div>
+              </div>
+            </div>
           </CardContent>
         </Card>
       </div>

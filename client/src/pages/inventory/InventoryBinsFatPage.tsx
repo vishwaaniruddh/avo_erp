@@ -21,6 +21,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { PaginationControls } from '@/components/ui/pagination'
+import { useClientPagination } from '@/hooks/useClientPagination'
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useAuthStore } from '@/store/authStore'
 import type {
@@ -138,6 +140,11 @@ export function InventoryBinsFatPage() {
     queryKey: ['inventory-fat'],
     queryFn: () => inventoryApi.getFatInspections(),
   })
+
+  const binsPagination = useClientPagination(bins, 20)
+  const fatPagination = useClientPagination(fatRows, 20)
+  const custodyPagination = useClientPagination(custody, 20)
+  const requestsPagination = useClientPagination(requests, 20)
 
   const { data: rawProducts } = useQuery({
     queryKey: ['products-all'],
@@ -523,7 +530,7 @@ export function InventoryBinsFatPage() {
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
-                  <TableRow className="bg-zinc-50/70">
+                  <TableRow>
                     <TableHead className="w-10 text-center text-[11px]">#</TableHead>
                     <TableHead className="text-[11px]">Warehouse Hub</TableHead>
                     <TableHead className="text-[11px]">SKU &amp; Product</TableHead>
@@ -547,10 +554,10 @@ export function InventoryBinsFatPage() {
                       </TableCell>
                     </TableRow>
                   ) : (
-                    bins.map((b, idx) => (
+                    binsPagination.paginatedItems.map((b, idx) => (
                       <TableRow key={b.id}>
                         <TableCell className="text-center font-mono text-[11px] text-zinc-400 w-10">
-                          {idx + 1}
+                          {binsPagination.offset + idx + 1}
                         </TableCell>
                         <TableCell className="text-xs font-medium text-zinc-900">
                           <div>{b.warehouse_name}</div>
@@ -580,6 +587,16 @@ export function InventoryBinsFatPage() {
                 </TableBody>
               </Table>
             </div>
+            {binsPagination.totalItems > 0 && (
+              <PaginationControls
+                currentPage={binsPagination.currentPage}
+                totalPages={binsPagination.totalPages}
+                totalItems={binsPagination.totalItems}
+                limit={binsPagination.limit}
+                onPageChange={binsPagination.setPage}
+                onLimitChange={binsPagination.setLimit}
+              />
+            )}
           </Card>
         </div>
       )}
@@ -590,7 +607,7 @@ export function InventoryBinsFatPage() {
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
-                <TableRow className="bg-zinc-50/70">
+                <TableRow>
                   <TableHead className="w-10 text-center text-[11px]">#</TableHead>
                   <TableHead className="text-[11px]">FAT # / Dispatch</TableHead>
                   <TableHead className="text-[11px]">Customer &amp; Hub</TableHead>
@@ -601,10 +618,10 @@ export function InventoryBinsFatPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {fatRows.map((f, idx) => (
+                {fatPagination.paginatedItems.map((f, idx) => (
                   <TableRow key={f.id}>
                     <TableCell className="text-center font-mono text-[11px] text-zinc-400 w-10">
-                      {idx + 1}
+                      {fatPagination.offset + idx + 1}
                     </TableCell>
                     <TableCell className="text-xs">
                       <div className="font-mono font-semibold text-zinc-900">{f.fat_number}</div>
@@ -668,6 +685,16 @@ export function InventoryBinsFatPage() {
               </TableBody>
             </Table>
           </div>
+          {fatPagination.totalItems > 0 && (
+            <PaginationControls
+              currentPage={fatPagination.currentPage}
+              totalPages={fatPagination.totalPages}
+              totalItems={fatPagination.totalItems}
+              limit={fatPagination.limit}
+              onPageChange={fatPagination.setPage}
+              onLimitChange={fatPagination.setLimit}
+            />
+          )}
         </Card>
       )}
 
@@ -677,7 +704,7 @@ export function InventoryBinsFatPage() {
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
-                <TableRow className="bg-zinc-50/70">
+                <TableRow>
                   <TableHead className="w-10 text-center text-[11px]">#</TableHead>
                   <TableHead className="text-[11px]">Custody # / Ticket</TableHead>
                   <TableHead className="text-[11px]">Engineer &amp; Hub</TableHead>
@@ -689,10 +716,10 @@ export function InventoryBinsFatPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {custody.map((c, idx) => (
+                {custodyPagination.paginatedItems.map((c, idx) => (
                   <TableRow key={c.id}>
                     <TableCell className="text-center font-mono text-[11px] text-zinc-400 w-10">
-                      {idx + 1}
+                      {custodyPagination.offset + idx + 1}
                     </TableCell>
                     <TableCell className="text-xs">
                       <div className="font-mono font-semibold text-zinc-900">{c.custody_number}</div>
@@ -746,6 +773,16 @@ export function InventoryBinsFatPage() {
               </TableBody>
             </Table>
           </div>
+          {custodyPagination.totalItems > 0 && (
+            <PaginationControls
+              currentPage={custodyPagination.currentPage}
+              totalPages={custodyPagination.totalPages}
+              totalItems={custodyPagination.totalItems}
+              limit={custodyPagination.limit}
+              onPageChange={custodyPagination.setPage}
+              onLimitChange={custodyPagination.setLimit}
+            />
+          )}
         </Card>
       )}
 
@@ -755,7 +792,7 @@ export function InventoryBinsFatPage() {
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
-                <TableRow className="bg-zinc-50/70">
+                <TableRow>
                   <TableHead className="w-10 text-center text-[11px]">#</TableHead>
                   <TableHead className="text-[11px]">Request #</TableHead>
                   <TableHead className="text-[11px]">Hub &amp; Product</TableHead>
@@ -767,10 +804,10 @@ export function InventoryBinsFatPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {requests.map((r, idx) => (
+                {requestsPagination.paginatedItems.map((r, idx) => (
                   <TableRow key={r.id}>
                     <TableCell className="text-center font-mono text-[11px] text-zinc-400 w-10">
-                      {idx + 1}
+                      {requestsPagination.offset + idx + 1}
                     </TableCell>
                     <TableCell className="text-xs font-mono font-semibold">{r.request_number}</TableCell>
                     <TableCell className="text-xs">
@@ -814,6 +851,16 @@ export function InventoryBinsFatPage() {
               </TableBody>
             </Table>
           </div>
+          {requestsPagination.totalItems > 0 && (
+            <PaginationControls
+              currentPage={requestsPagination.currentPage}
+              totalPages={requestsPagination.totalPages}
+              totalItems={requestsPagination.totalItems}
+              limit={requestsPagination.limit}
+              onPageChange={requestsPagination.setPage}
+              onLimitChange={requestsPagination.setLimit}
+            />
+          )}
         </Card>
       )}
 

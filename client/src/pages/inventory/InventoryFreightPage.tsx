@@ -16,6 +16,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { PaginationControls } from '@/components/ui/pagination'
+import { useClientPagination } from '@/hooks/useClientPagination'
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useAuthStore } from '@/store/authStore'
 import { useSiteSettingsStore } from '@/store/siteSettingsStore'
@@ -90,6 +92,9 @@ export function InventoryFreightPage() {
     queryKey: ['inventory-expenses'],
     queryFn: inventoryApi.getExpenses,
   })
+  const ledgerPagination = useClientPagination(ledger, 20)
+  const rateCardsPagination = useClientPagination(rateCards, 20)
+  const expensesPagination = useClientPagination(expenses, 20)
   const { data: warehouses = [] } = useQuery<WarehouseHub[]>({
     queryKey: ['inventory-warehouses'],
     queryFn: inventoryApi.getWarehouses,
@@ -376,7 +381,7 @@ export function InventoryFreightPage() {
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
-                  <TableRow className="bg-zinc-50/70">
+                  <TableRow>
                     <TableHead className="w-10 text-center text-[11px]">#</TableHead>
                     <TableHead className="text-[11px]">LR / Mode</TableHead>
                     <TableHead className="text-[11px]">Courier &amp; Lane</TableHead>
@@ -388,10 +393,10 @@ export function InventoryFreightPage() {
                 <TableBody>
                   {loadingLedger ? (
                     <TableRow><TableCell colSpan={6} className="text-center py-8 text-xs text-zinc-500">Loading freight ledger...</TableCell></TableRow>
-                  ) : ledger.map((f, rowIdx) => (
+                  ) : ledgerPagination.paginatedItems.map((f, rowIdx) => (
                     <TableRow key={f.id}>
                       <TableCell className="text-center font-mono text-[11px] text-zinc-400 w-10">
-                        {rowIdx + 1}
+                        {ledgerPagination.offset + rowIdx + 1}
                       </TableCell>
                       <TableCell className="text-xs">
                         <div className="font-mono font-semibold text-zinc-900">{f.lr_number}</div>
@@ -444,6 +449,16 @@ export function InventoryFreightPage() {
                 </TableBody>
               </Table>
             </div>
+            {ledgerPagination.totalItems > 0 && (
+              <PaginationControls
+                currentPage={ledgerPagination.currentPage}
+                totalPages={ledgerPagination.totalPages}
+                totalItems={ledgerPagination.totalItems}
+                limit={ledgerPagination.limit}
+                onPageChange={ledgerPagination.setPage}
+                onLimitChange={ledgerPagination.setLimit}
+              />
+            )}
           </Card>
         </div>
       )}
@@ -453,7 +468,7 @@ export function InventoryFreightPage() {
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
-                <TableRow className="bg-zinc-50/70">
+                <TableRow>
                   <TableHead className="w-10 text-center text-[11px]">#</TableHead>
                   <TableHead className="text-[11px]">Courier</TableHead>
                   <TableHead className="text-[11px]">Origin Warehouse → Destination Zone</TableHead>
@@ -463,10 +478,10 @@ export function InventoryFreightPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {rateCards.map((rc, idx) => (
+                {rateCardsPagination.paginatedItems.map((rc, idx) => (
                   <TableRow key={rc.id}>
                     <TableCell className="text-center font-mono text-[11px] text-zinc-400 w-10">
-                      {idx + 1}
+                      {rateCardsPagination.offset + idx + 1}
                     </TableCell>
                     <TableCell className="text-xs font-medium">{rc.courier_name}</TableCell>
                     <TableCell className="text-xs">{rc.origin_name} → {rc.destination_zone_name}</TableCell>
@@ -480,6 +495,16 @@ export function InventoryFreightPage() {
               </TableBody>
             </Table>
           </div>
+          {rateCardsPagination.totalItems > 0 && (
+            <PaginationControls
+              currentPage={rateCardsPagination.currentPage}
+              totalPages={rateCardsPagination.totalPages}
+              totalItems={rateCardsPagination.totalItems}
+              limit={rateCardsPagination.limit}
+              onPageChange={rateCardsPagination.setPage}
+              onLimitChange={rateCardsPagination.setLimit}
+            />
+          )}
         </Card>
       )}
 
@@ -488,7 +513,7 @@ export function InventoryFreightPage() {
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
-                <TableRow className="bg-zinc-50/70">
+                <TableRow>
                   <TableHead className="w-10 text-center text-[11px]">#</TableHead>
                   <TableHead className="text-[11px]">Expense # / Type</TableHead>
                   <TableHead className="text-[11px]">Warehouse &amp; Linked Ref</TableHead>
@@ -499,10 +524,10 @@ export function InventoryFreightPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {expenses.map((ex, idx) => (
+                {expensesPagination.paginatedItems.map((ex, idx) => (
                   <TableRow key={ex.id}>
                     <TableCell className="text-center font-mono text-[11px] text-zinc-400 w-10">
-                      {idx + 1}
+                      {expensesPagination.offset + idx + 1}
                     </TableCell>
                     <TableCell className="text-xs">
                       <div className="font-mono font-semibold">{ex.expense_number}</div>
@@ -546,6 +571,16 @@ export function InventoryFreightPage() {
               </TableBody>
             </Table>
           </div>
+          {expensesPagination.totalItems > 0 && (
+            <PaginationControls
+              currentPage={expensesPagination.currentPage}
+              totalPages={expensesPagination.totalPages}
+              totalItems={expensesPagination.totalItems}
+              limit={expensesPagination.limit}
+              onPageChange={expensesPagination.setPage}
+              onLimitChange={expensesPagination.setLimit}
+            />
+          )}
         </Card>
       )}
 

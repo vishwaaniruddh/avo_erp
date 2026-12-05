@@ -25,6 +25,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { PaginationControls } from '@/components/ui/pagination'
+import { useClientPagination } from '@/hooks/useClientPagination'
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { formatDate } from '@/lib/utils'
 import type { InventoryReconciliationRow, InventoryStockMovement } from '@/types'
@@ -66,7 +67,7 @@ export function InventoryAuditPage() {
 
   const [activeTab, setActiveTab] = useState<'ledger' | 'reconciliation'>('ledger')
   const [page, setPage] = useState(1)
-  const [limit, setLimit] = useState(25)
+  const [limit, setLimit] = useState(20)
   const [search, setSearch] = useState('')
   const [direction, setDirection] = useState('ALL')
   const [movementType, setMovementType] = useState('ALL')
@@ -107,6 +108,8 @@ export function InventoryAuditPage() {
     queryKey: ['inventory-audit-reconciliation'],
     queryFn: inventoryApi.getAuditReconciliation,
   })
+
+  const reconPagination = useClientPagination(reconciliationRows, 20)
 
   const { data: productTimeline } = useQuery({
     queryKey: ['product-audit-timeline-preview', selectedMovement?.product_id],
@@ -475,7 +478,7 @@ export function InventoryAuditPage() {
             <div className="overflow-x-auto">
               <Table className="min-w-[1050px]">
                 <TableHeader>
-                  <TableRow className="bg-zinc-50/80">
+                  <TableRow>
                     <TableHead className="w-10 text-center text-[11px]">#</TableHead>
                     <TableHead className="text-[11px]">Date &amp; Movement #</TableHead>
                     <TableHead className="text-[11px]">Product / SKU</TableHead>
@@ -618,7 +621,7 @@ export function InventoryAuditPage() {
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
-                <TableRow className="bg-zinc-50/80">
+                <TableRow>
                   <TableHead className="w-10 text-center text-[11px]">#</TableHead>
                   <TableHead className="text-[11px]">Product / SKU</TableHead>
                   <TableHead className="text-[11px] text-right">Catalog Stock</TableHead>
@@ -637,10 +640,10 @@ export function InventoryAuditPage() {
                     </TableCell>
                   </TableRow>
                 ) : (
-                  reconciliationRows.map((r, idx) => (
+                  reconPagination.paginatedItems.map((r, idx) => (
                     <TableRow key={r.product_id} className={!r.is_reconciled ? 'bg-amber-50/40' : ''}>
                       <TableCell className="text-center font-mono text-[11px] text-zinc-400 w-10">
-                        {idx + 1}
+                        {reconPagination.offset + idx + 1}
                       </TableCell>
                       <TableCell className="text-xs">
                         <div className="font-medium text-zinc-900">{r.product_name}</div>
@@ -706,6 +709,16 @@ export function InventoryAuditPage() {
               </TableBody>
             </Table>
           </div>
+          {reconPagination.totalItems > 0 && (
+            <PaginationControls
+              currentPage={reconPagination.currentPage}
+              totalPages={reconPagination.totalPages}
+              totalItems={reconPagination.totalItems}
+              limit={reconPagination.limit}
+              onPageChange={reconPagination.setPage}
+              onLimitChange={reconPagination.setLimit}
+            />
+          )}
         </Card>
       )}
 

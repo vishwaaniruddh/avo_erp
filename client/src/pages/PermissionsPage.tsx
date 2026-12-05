@@ -26,6 +26,8 @@ import { identityApi } from '@/api/services'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { PaginationControls } from '@/components/ui/pagination'
+import { useClientPagination } from '@/hooks/useClientPagination'
 import type { PermissionMatrixItem, RoleType, User } from '@/types'
 
 const ROLE_METADATA: Record<string, { desc: string; icon: any }> = {
@@ -123,6 +125,9 @@ export function PermissionsPage() {
     })
     return Array.from(map.entries()).map(([key, name]) => ({ key, name }))
   }, [matrix])
+
+  const roleModulesPagination = useClientPagination(currentRoleModules, 20)
+  const matrixModulesPagination = useClientPagination(distinctModules, 20)
 
   const handleToggle = (
     item: PermissionMatrixItem,
@@ -324,27 +329,27 @@ export function PermissionsPage() {
               {/* Focused 9 Modules Table */}
               <div className="overflow-x-auto">
                 <Table className="min-w-[600px]">
-                  <TableHeader className="bg-zinc-50/80 border-b border-zinc-200">
+                  <TableHeader>
                     <TableRow>
-                      <TableHead className="w-10 text-center font-semibold text-zinc-600 text-[11px]">
+                      <TableHead className="w-10 text-center text-[11px]">
                         #
                       </TableHead>
-                      <TableHead className="font-semibold text-zinc-600 text-[11px] w-[35%]">
+                      <TableHead className="text-[11px] w-[35%]">
                         Module Name
                       </TableHead>
-                      <TableHead className="text-center font-semibold text-zinc-600 text-[11px]">
+                      <TableHead className="text-center text-[11px]">
                         View
                       </TableHead>
-                      <TableHead className="text-center font-semibold text-zinc-600 text-[11px]">
+                      <TableHead className="text-center text-[11px]">
                         Create
                       </TableHead>
-                      <TableHead className="text-center font-semibold text-zinc-600 text-[11px]">
+                      <TableHead className="text-center text-[11px]">
                         Edit
                       </TableHead>
-                      <TableHead className="text-center font-semibold text-zinc-600 text-[11px]">
+                      <TableHead className="text-center text-[11px]">
                         Approve
                       </TableHead>
-                      <TableHead className="text-center font-semibold text-zinc-600 text-[11px]">
+                      <TableHead className="text-center text-[11px]">
                         Delete
                       </TableHead>
                     </TableRow>
@@ -363,10 +368,10 @@ export function PermissionsPage() {
                         </TableCell>
                       </TableRow>
                     ) : (
-                      currentRoleModules.map((item, idx) => (
+                      roleModulesPagination.paginatedItems.map((item, idx) => (
                         <TableRow key={item.id} className="hover:bg-zinc-50/60 transition-colors">
                           <TableCell className="text-center font-mono text-[11px] text-zinc-400 w-10">
-                            {idx + 1}
+                            {roleModulesPagination.offset + idx + 1}
                           </TableCell>
                           <TableCell className="py-2.5">
                             <div className="font-medium text-zinc-900 text-xs">{item.module_name}</div>
@@ -449,9 +454,19 @@ export function PermissionsPage() {
                 </Table>
               </div>
 
-              {/* Status Footer */}
-              <div className="p-2.5 px-3 bg-zinc-50 border-t border-zinc-100 flex items-center justify-between text-[11px] text-zinc-500">
-                <span>Showing 9 core enterprise modules for {selectedRole}</span>
+              {/* Pagination & Status Footer */}
+              {roleModulesPagination.totalItems > 0 && (
+                <PaginationControls
+                  currentPage={roleModulesPagination.currentPage}
+                  totalPages={roleModulesPagination.totalPages}
+                  totalItems={roleModulesPagination.totalItems}
+                  limit={roleModulesPagination.limit}
+                  onPageChange={roleModulesPagination.setPage}
+                  onLimitChange={roleModulesPagination.setLimit}
+                />
+              )}
+              <div className="p-2 px-3 bg-zinc-50 border-t border-zinc-100 flex items-center justify-between text-[11px] text-zinc-500">
+                <span>Role: {selectedRole}</span>
                 <span className="font-medium text-zinc-700 flex items-center gap-1">
                   <CheckCircle2 className="w-3 h-3 text-zinc-800" />
                   Auto-saved
@@ -489,26 +504,26 @@ export function PermissionsPage() {
 
           <div className="overflow-x-auto">
             <Table className="min-w-[1000px]">
-              <TableHeader className="bg-zinc-50 border-b border-zinc-200">
+              <TableHeader>
                 <TableRow>
-                  <TableHead className="w-10 text-center font-semibold text-zinc-700 text-[11px] sticky left-0 bg-zinc-50 z-20">
+                  <TableHead className="w-10 text-center text-[11px] sticky left-0 bg-slate-800 z-20">
                     #
                   </TableHead>
-                  <TableHead className="font-semibold text-zinc-700 text-[11px] sticky left-10 bg-zinc-50 min-w-44 z-10">
+                  <TableHead className="text-[11px] sticky left-10 bg-slate-800 min-w-44 z-10">
                     Module
                   </TableHead>
                   {distinctRoles.map((role) => (
-                    <TableHead key={role} className="text-center font-semibold text-zinc-700 text-[10px] min-w-24">
+                    <TableHead key={role} className="text-center text-[10px] min-w-24">
                       {role}
                     </TableHead>
                   ))}
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {distinctModules.map((mod, idx) => (
+                {matrixModulesPagination.paginatedItems.map((mod, idx) => (
                   <TableRow key={mod.key} className="hover:bg-zinc-50/60 transition-colors">
                     <TableCell className="text-center font-mono text-[11px] text-zinc-400 w-10 sticky left-0 bg-white border-r border-zinc-100 z-20 py-2">
-                      {idx + 1}
+                      {matrixModulesPagination.offset + idx + 1}
                     </TableCell>
                     <TableCell className="font-medium text-zinc-900 text-xs sticky left-10 bg-white border-r border-zinc-100 z-10 py-2">
                       <div>{mod.name}</div>
@@ -532,6 +547,16 @@ export function PermissionsPage() {
               </TableBody>
             </Table>
           </div>
+          {matrixModulesPagination.totalItems > 0 && (
+            <PaginationControls
+              currentPage={matrixModulesPagination.currentPage}
+              totalPages={matrixModulesPagination.totalPages}
+              totalItems={matrixModulesPagination.totalItems}
+              limit={matrixModulesPagination.limit}
+              onPageChange={matrixModulesPagination.setPage}
+              onLimitChange={matrixModulesPagination.setLimit}
+            />
+          )}
         </Card>
       )}
     </div>

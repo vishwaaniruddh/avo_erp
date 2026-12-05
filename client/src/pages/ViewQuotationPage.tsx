@@ -290,17 +290,17 @@ export function ViewQuotationPage() {
 
           <div className="overflow-x-auto border border-zinc-200 rounded-lg">
             <Table className="min-w-[800px]">
-              <TableHeader className="bg-zinc-50/80 border-b border-zinc-200">
+              <TableHeader>
                 <TableRow>
-                  <TableHead className="w-10 text-center font-semibold text-zinc-600 text-[11px]">#</TableHead>
-                  <TableHead className="font-semibold text-zinc-600 text-[11px]">Item Description</TableHead>
-                  <TableHead className="w-32 font-semibold text-zinc-600 text-[11px]">Model / SKU</TableHead>
-                  <TableHead className="w-16 text-center font-semibold text-zinc-600 text-[11px]">Qty</TableHead>
-                  <TableHead className="w-44 font-semibold text-zinc-600 text-[11px]">Base Warranty</TableHead>
-                  <TableHead className="w-28 text-right font-semibold text-zinc-600 text-[11px]">Unit Price ({sym})</TableHead>
-                  <TableHead className="w-40 font-semibold text-zinc-600 text-[11px]">Extended Warranty</TableHead>
-                  <TableHead className="w-28 text-right font-semibold text-zinc-600 text-[11px]">Ext. Price ({sym})</TableHead>
-                  <TableHead className="w-32 text-right font-semibold text-zinc-900 text-[11px]">Line Total ({sym})</TableHead>
+                  <TableHead className="w-10 text-center text-[11px]">#</TableHead>
+                  <TableHead className="text-[11px]">Item Description</TableHead>
+                  <TableHead className="w-32 text-[11px]">Model / SKU</TableHead>
+                  <TableHead className="w-16 text-center text-[11px]">Qty</TableHead>
+                  <TableHead className="w-44 text-[11px]">Base Warranty</TableHead>
+                  <TableHead className="w-28 text-right text-[11px]">Unit Price ({sym})</TableHead>
+                  <TableHead className="w-40 text-[11px]">Extended Warranty</TableHead>
+                  <TableHead className="w-28 text-right text-[11px]">Ext. Price ({sym})</TableHead>
+                  <TableHead className="w-32 text-right text-[11px]">Line Total ({sym})</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>

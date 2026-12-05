@@ -17,7 +17,6 @@ import {
   AlertCircle,
   ExternalLink,
   RotateCcw,
-  ChevronLeft,
   ChevronRight,
   Sparkles,
   XCircle,
@@ -29,6 +28,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { PaginationControls } from '@/components/ui/pagination'
 import { Dialog, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
 import { GeoPostalCrudPanel, type GeoEntityType } from '@/components/masters/GeoPostalCrudPanel'
 import {
@@ -742,15 +742,14 @@ export function MastersPage() {
     }
   }, [activeTab, search, statusFilter, countryFilter, stateFilter, zoneFilter, tierFilter, cities, states, zones, countries, couriers, customers])
 
-  // Client pagination for 754+ Cities/Districts so rendering stays snappy
-  const CITY_PAGE_SIZE = 50
-  const cityTotalPages = Math.max(1, Math.ceil(currentItems.length / CITY_PAGE_SIZE))
+  // Client pagination across all Master tabs (max 20 per page)
+  const [cityLimit, setCityLimit] = useState(20)
+  const cityTotalPages = Math.max(1, Math.ceil(currentItems.length / cityLimit))
   const safeCityPage = Math.min(cityPage, cityTotalPages)
   const displayedItems = useMemo(() => {
-    if (activeTab !== 'cities') return currentItems
-    const start = (safeCityPage - 1) * CITY_PAGE_SIZE
-    return currentItems.slice(start, start + CITY_PAGE_SIZE)
-  }, [activeTab, currentItems, safeCityPage])
+    const start = (safeCityPage - 1) * cityLimit
+    return currentItems.slice(start, start + cityLimit)
+  }, [currentItems, safeCityPage, cityLimit])
 
   const hasActiveFilters =
     search.trim() !== '' ||
@@ -1265,77 +1264,77 @@ export function MastersPage() {
             >
               <Table className="min-w-[780px]">
                 <caption className="sr-only">{activeTabMeta.label} Master Records</caption>
-                <TableHeader className="bg-zinc-50/80 border-b border-zinc-200">
+                <TableHeader>
                   <TableRow>
-                    <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px] w-10 text-center">
+                    <TableHead scope="col" className="text-[11px] w-10 text-center">
                       #
                     </TableHead>
 
                     {activeTab === 'cities' && (
                       <>
-                        <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px]">City / District</TableHead>
-                        <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px]">State & Zone</TableHead>
-                        <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px]">Postal Region</TableHead>
-                        <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px]">PIN Prefix</TableHead>
-                        <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px]">Tier</TableHead>
-                        <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px]">Centroid GPS</TableHead>
+                        <TableHead scope="col" className="text-[11px]">City / District</TableHead>
+                        <TableHead scope="col" className="text-[11px]">State & Zone</TableHead>
+                        <TableHead scope="col" className="text-[11px]">Postal Region</TableHead>
+                        <TableHead scope="col" className="text-[11px]">PIN Prefix</TableHead>
+                        <TableHead scope="col" className="text-[11px]">Tier</TableHead>
+                        <TableHead scope="col" className="text-[11px]">Centroid GPS</TableHead>
                       </>
                     )}
 
                     {activeTab === 'states' && (
                       <>
-                        <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px]">State / UT Name</TableHead>
-                        <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px]">Code</TableHead>
-                        <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px]">Zone</TableHead>
-                        <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px]">Postal Circle</TableHead>
-                        <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px]">Country</TableHead>
+                        <TableHead scope="col" className="text-[11px]">State / UT Name</TableHead>
+                        <TableHead scope="col" className="text-[11px]">Code</TableHead>
+                        <TableHead scope="col" className="text-[11px]">Zone</TableHead>
+                        <TableHead scope="col" className="text-[11px]">Postal Circle</TableHead>
+                        <TableHead scope="col" className="text-[11px]">Country</TableHead>
                       </>
                     )}
 
                     {activeTab === 'zones' && (
                       <>
-                        <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px]">Zone Code</TableHead>
-                        <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px]">Zone Name</TableHead>
-                        <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px]">Regional Hub</TableHead>
-                        <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px] text-center">States / PINs</TableHead>
-                        <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px]">Description</TableHead>
+                        <TableHead scope="col" className="text-[11px]">Zone Code</TableHead>
+                        <TableHead scope="col" className="text-[11px]">Zone Name</TableHead>
+                        <TableHead scope="col" className="text-[11px]">Regional Hub</TableHead>
+                        <TableHead scope="col" className="text-[11px] text-center">States / PINs</TableHead>
+                        <TableHead scope="col" className="text-[11px]">Description</TableHead>
                       </>
                     )}
 
                     {activeTab === 'countries' && (
                       <>
-                        <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px]">Country Name</TableHead>
-                        <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px]">ISO Code</TableHead>
-                        <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px]">Dial Code</TableHead>
-                        <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px]">Currency</TableHead>
+                        <TableHead scope="col" className="text-[11px]">Country Name</TableHead>
+                        <TableHead scope="col" className="text-[11px]">ISO Code</TableHead>
+                        <TableHead scope="col" className="text-[11px]">Dial Code</TableHead>
+                        <TableHead scope="col" className="text-[11px]">Currency</TableHead>
                       </>
                     )}
 
                     {activeTab === 'couriers' && (
                       <>
-                        <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px]">Courier Partner</TableHead>
-                        <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px]">Code</TableHead>
-                        <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px]">Contact & Helpline</TableHead>
-                        <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px]">Email</TableHead>
-                        <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px]">Tracking URL Template</TableHead>
+                        <TableHead scope="col" className="text-[11px]">Courier Partner</TableHead>
+                        <TableHead scope="col" className="text-[11px]">Code</TableHead>
+                        <TableHead scope="col" className="text-[11px]">Contact & Helpline</TableHead>
+                        <TableHead scope="col" className="text-[11px]">Email</TableHead>
+                        <TableHead scope="col" className="text-[11px]">Tracking URL Template</TableHead>
                       </>
                     )}
 
                     {activeTab === 'customers' && (
                       <>
-                        <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px]">Customer & Company</TableHead>
-                        <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px]">Contact (Email & Phone)</TableHead>
-                        <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px]">Tax ID / GSTIN</TableHead>
-                        <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px] text-right">Credit Limit ({sym})</TableHead>
-                        <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px] text-right">Outstanding ({sym})</TableHead>
-                        <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px]">Territory &amp; Address</TableHead>
+                        <TableHead scope="col" className="text-[11px]">Customer & Company</TableHead>
+                        <TableHead scope="col" className="text-[11px]">Contact (Email & Phone)</TableHead>
+                        <TableHead scope="col" className="text-[11px]">Tax ID / GSTIN</TableHead>
+                        <TableHead scope="col" className="text-[11px] text-right">Credit Limit ({sym})</TableHead>
+                        <TableHead scope="col" className="text-[11px] text-right">Outstanding ({sym})</TableHead>
+                        <TableHead scope="col" className="text-[11px]">Territory &amp; Address</TableHead>
                       </>
                     )}
 
-                    <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px] text-center">
+                    <TableHead scope="col" className="text-[11px] text-center">
                       Status
                     </TableHead>
-                    <TableHead scope="col" className="text-right font-semibold text-zinc-600 text-[11px]">
+                    <TableHead scope="col" className="text-right text-[11px]">
                       Action
                     </TableHead>
                   </TableRow>
@@ -1358,8 +1357,7 @@ export function MastersPage() {
                     </TableRow>
                   ) : (
                     displayedItems.map((item: any, idx: number) => {
-                      const rowNum =
-                        activeTab === 'cities' ? (safeCityPage - 1) * CITY_PAGE_SIZE + idx + 1 : idx + 1
+                      const rowNum = (safeCityPage - 1) * cityLimit + idx + 1
                       return (
                         <TableRow key={item.id} className="hover:bg-zinc-50/60 border-b border-zinc-100 transition-colors">
                           <TableCell className="text-center font-mono text-[11px] text-zinc-400 whitespace-nowrap">
@@ -1620,43 +1618,18 @@ export function MastersPage() {
               </Table>
             </div>
 
-            {activeTab === 'cities' && currentItems.length > CITY_PAGE_SIZE && (
-              <div className="px-4 py-2.5 bg-zinc-50/70 border-t border-zinc-200 flex items-center justify-between text-xs text-zinc-600">
-                <div>
-                  Showing <span className="font-mono font-semibold text-zinc-900">{(safeCityPage - 1) * CITY_PAGE_SIZE + 1}</span>–
-                  <span className="font-mono font-semibold text-zinc-900">
-                    {Math.min(safeCityPage * CITY_PAGE_SIZE, currentItems.length)}
-                  </span>{' '}
-                  of <span className="font-mono font-semibold text-zinc-900">{currentItems.length}</span> cities/districts
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={safeCityPage <= 1}
-                    onClick={() => setCityPage((p) => Math.max(1, p - 1))}
-                    className="h-7 px-2 text-xs border-zinc-200"
-                  >
-                    <ChevronLeft className="w-3.5 h-3.5 mr-0.5" />
-                    Prev
-                  </Button>
-                  <span className="px-2 font-mono text-[11px]">
-                    Page {safeCityPage} / {cityTotalPages}
-                  </span>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={safeCityPage >= cityTotalPages}
-                    onClick={() => setCityPage((p) => Math.min(cityTotalPages, p + 1))}
-                    className="h-7 px-2 text-xs border-zinc-200"
-                  >
-                    Next
-                    <ChevronRight className="w-3.5 h-3.5 ml-0.5" />
-                  </Button>
-                </div>
-              </div>
+            {currentItems.length > 0 && (
+              <PaginationControls
+                currentPage={safeCityPage}
+                totalPages={cityTotalPages}
+                totalItems={currentItems.length}
+                limit={cityLimit}
+                onPageChange={setCityPage}
+                onLimitChange={(nextLimit) => {
+                  setCityLimit(Math.min(20, nextLimit))
+                  setCityPage(1)
+                }}
+              />
             )}
           </Card>
         </>

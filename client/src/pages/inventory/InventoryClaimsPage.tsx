@@ -16,6 +16,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { PaginationControls } from '@/components/ui/pagination'
+import { useClientPagination } from '@/hooks/useClientPagination'
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useAuthStore } from '@/store/authStore'
 import { useSiteSettingsStore } from '@/store/siteSettingsStore'
@@ -53,6 +55,8 @@ export function InventoryClaimsPage() {
     queryKey: ['inventory-scorecard'],
     queryFn: inventoryApi.getCarrierScorecards,
   })
+  const claimsPagination = useClientPagination(claims, 20)
+  const scorecardsPagination = useClientPagination(scorecards, 20)
   const { data: couriers = [] } = useQuery<CourierMaster[]>({
     queryKey: ['masters-couriers'],
     queryFn: () => mastersApi.getCouriers(),
@@ -207,7 +211,7 @@ export function InventoryClaimsPage() {
         <div className="overflow-x-auto">
           <Table>
             <TableHeader>
-              <TableRow className="bg-zinc-50/70">
+              <TableRow>
                 <TableHead className="w-10 text-center text-[11px]">#</TableHead>
                 <TableHead className="text-[11px]">Claim # / LR Docket</TableHead>
                 <TableHead className="text-[11px]">Transporter &amp; Equipment</TableHead>
@@ -220,10 +224,10 @@ export function InventoryClaimsPage() {
             <TableBody>
               {isLoading ? (
                 <TableRow><TableCell colSpan={7} className="text-center py-8 text-xs text-zinc-500">Loading claims...</TableCell></TableRow>
-              ) : claims.map((c, idx) => (
+              ) : claimsPagination.paginatedItems.map((c, idx) => (
                 <TableRow key={c.id}>
                   <TableCell className="text-center font-mono text-[11px] text-zinc-400 w-10">
-                    {idx + 1}
+                    {claimsPagination.offset + idx + 1}
                   </TableCell>
                   <TableCell className="text-xs">
                     <div className="font-mono font-semibold text-zinc-900">{c.claim_number}</div>
@@ -281,6 +285,16 @@ export function InventoryClaimsPage() {
             </TableBody>
           </Table>
         </div>
+        {claimsPagination.totalItems > 0 && (
+          <PaginationControls
+            currentPage={claimsPagination.currentPage}
+            totalPages={claimsPagination.totalPages}
+            totalItems={claimsPagination.totalItems}
+            limit={claimsPagination.limit}
+            onPageChange={claimsPagination.setPage}
+            onLimitChange={claimsPagination.setLimit}
+          />
+        )}
       </Card>
 
       {/* FR-12 Carrier Reliability Scorecard */}
@@ -294,7 +308,7 @@ export function InventoryClaimsPage() {
         <div className="overflow-x-auto">
           <Table>
             <TableHeader>
-              <TableRow className="bg-zinc-50/70">
+              <TableRow>
                 <TableHead className="w-10 text-center text-[11px]">#</TableHead>
                 <TableHead className="text-[11px]">Carrier Partner</TableHead>
                 <TableHead className="text-[11px] text-right">Shipments / Claims</TableHead>
@@ -305,10 +319,10 @@ export function InventoryClaimsPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {scorecards.map((sc, idx) => (
+              {scorecardsPagination.paginatedItems.map((sc, idx) => (
                 <TableRow key={sc.transporter_name}>
                   <TableCell className="text-center font-mono text-[11px] text-zinc-400 w-10">
-                    {idx + 1}
+                    {scorecardsPagination.offset + idx + 1}
                   </TableCell>
                   <TableCell className="text-xs font-medium text-zinc-900">{sc.transporter_name}</TableCell>
                   <TableCell className="text-xs font-mono text-right">{sc.shipments_count} / {sc.claim_count}</TableCell>
@@ -331,6 +345,16 @@ export function InventoryClaimsPage() {
             </TableBody>
           </Table>
         </div>
+        {scorecardsPagination.totalItems > 0 && (
+          <PaginationControls
+            currentPage={scorecardsPagination.currentPage}
+            totalPages={scorecardsPagination.totalPages}
+            totalItems={scorecardsPagination.totalItems}
+            limit={scorecardsPagination.limit}
+            onPageChange={scorecardsPagination.setPage}
+            onLimitChange={scorecardsPagination.setLimit}
+          />
+        )}
       </Card>
 
       {/* Modal: File Transit Claim */}

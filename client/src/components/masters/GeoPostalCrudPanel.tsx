@@ -5,8 +5,6 @@ import {
   Edit2,
   Trash2,
   RotateCcw,
-  ChevronLeft,
-  ChevronRight,
   MapPin,
   Shield,
   ExternalLink,
@@ -24,6 +22,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { PaginationControls } from '@/components/ui/pagination'
 import { Dialog, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
 import type {
   CityMaster,
@@ -75,6 +74,7 @@ export function GeoPostalCrudPanel({
   const [searchInput, setSearchInput] = useState(initialSearch)
   const [debouncedSearch, setDebouncedSearch] = useState(initialSearch)
   const [page, setPage] = useState(1)
+  const [limit, setLimit] = useState(20)
   const [stateFilter, setStateFilter] = useState('ALL')
   const [zoneFilter, setZoneFilter] = useState('ALL')
   const [circleFilter, setCircleFilter] = useState('ALL')
@@ -250,7 +250,7 @@ export function GeoPostalCrudPanel({
   // Server-paginated queries
   const queryParams = {
     page,
-    limit: 25,
+    limit,
     search: debouncedSearch.trim() || undefined,
     state_id: stateFilter !== 'ALL' ? stateFilter : undefined,
     zone_id: zoneFilter !== 'ALL' ? zoneFilter : undefined,
@@ -717,47 +717,47 @@ export function GeoPostalCrudPanel({
         >
           <Table className="min-w-[880px]">
             <caption className="sr-only">{singularLabel} Directory</caption>
-            <TableHeader className="bg-zinc-50/80 border-b border-zinc-200">
+            <TableHeader>
               <TableRow>
-                <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px] w-12 text-center">
+                <TableHead scope="col" className="text-[11px] w-12 text-center">
                   #
                 </TableHead>
 
                 {entity === 'divisions' && (
                   <>
-                    <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px]">Division Name</TableHead>
-                    <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px]">Region</TableHead>
-                    <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px]">Postal Circle</TableHead>
-                    <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px]">State & Zone</TableHead>
-                    <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px] text-center">PINs</TableHead>
+                    <TableHead scope="col" className="text-[11px]">Division Name</TableHead>
+                    <TableHead scope="col" className="text-[11px]">Region</TableHead>
+                    <TableHead scope="col" className="text-[11px]">Postal Circle</TableHead>
+                    <TableHead scope="col" className="text-[11px]">State & Zone</TableHead>
+                    <TableHead scope="col" className="text-[11px] text-center">PINs</TableHead>
                   </>
                 )}
 
                 {entity === 'pincodes' && (
                   <>
-                    <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px]">PIN Code</TableHead>
-                    <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px]">Primary Office</TableHead>
-                    <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px]">City / District</TableHead>
-                    <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px]">State & Zone</TableHead>
-                    <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px]">Circle / Division</TableHead>
-                    <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px] text-center">Offices / Delivery</TableHead>
-                    <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px]">GPS Coordinates</TableHead>
+                    <TableHead scope="col" className="text-[11px]">PIN Code</TableHead>
+                    <TableHead scope="col" className="text-[11px]">Primary Office</TableHead>
+                    <TableHead scope="col" className="text-[11px]">City / District</TableHead>
+                    <TableHead scope="col" className="text-[11px]">State & Zone</TableHead>
+                    <TableHead scope="col" className="text-[11px]">Circle / Division</TableHead>
+                    <TableHead scope="col" className="text-[11px] text-center">Offices / Delivery</TableHead>
+                    <TableHead scope="col" className="text-[11px]">GPS Coordinates</TableHead>
                   </>
                 )}
 
                 {entity === 'post-offices' && (
                   <>
-                    <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px]">Post Office Name</TableHead>
-                    <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px]">PIN Code</TableHead>
-                    <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px]">Type & Delivery</TableHead>
-                    <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px]">District & State</TableHead>
-                    <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px]">Circle / Region / Division</TableHead>
-                    <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px]">GPS Coordinates</TableHead>
+                    <TableHead scope="col" className="text-[11px]">Post Office Name</TableHead>
+                    <TableHead scope="col" className="text-[11px]">PIN Code</TableHead>
+                    <TableHead scope="col" className="text-[11px]">Type & Delivery</TableHead>
+                    <TableHead scope="col" className="text-[11px]">District & State</TableHead>
+                    <TableHead scope="col" className="text-[11px]">Circle / Region / Division</TableHead>
+                    <TableHead scope="col" className="text-[11px]">GPS Coordinates</TableHead>
                   </>
                 )}
 
-                <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px] text-center">Status</TableHead>
-                <TableHead scope="col" className="text-right font-semibold text-zinc-600 text-[11px]">Action</TableHead>
+                <TableHead scope="col" className="text-[11px] text-center">Status</TableHead>
+                <TableHead scope="col" className="text-right text-[11px]">Action</TableHead>
               </TableRow>
             </TableHeader>
 
@@ -776,7 +776,7 @@ export function GeoPostalCrudPanel({
                 </TableRow>
               ) : (
                 items.map((item: any, idx: number) => {
-                  const rowNo = (page - 1) * 25 + idx + 1
+                  const rowNo = (page - 1) * limit + idx + 1
                   return (
                     <TableRow key={item.id} className="hover:bg-zinc-50/60 border-b border-zinc-100 transition-colors">
                       <TableCell className="text-center font-mono text-[11px] text-zinc-400 whitespace-nowrap">
@@ -1015,47 +1015,17 @@ export function GeoPostalCrudPanel({
         </div>
 
         {/* Server Pagination Footer */}
-        <div className="px-4 py-2.5 bg-zinc-50/70 border-t border-zinc-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-zinc-600">
-          <div>
-            Showing{' '}
-            <span className="font-mono font-semibold text-zinc-900">
-              {total === 0 ? 0 : (page - 1) * 25 + 1}
-            </span>
-            –
-            <span className="font-mono font-semibold text-zinc-900">
-              {Math.min(page * 25, total)}
-            </span>{' '}
-            of <span className="font-mono font-semibold text-zinc-900">{total.toLocaleString('en-IN')}</span>{' '}
-            records {isFetching && !isLoading ? '(refreshing...)' : ''}
-          </div>
-          <div className="flex items-center gap-1.5">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={page <= 1}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="h-7 px-2 text-xs border-zinc-200"
-            >
-              <ChevronLeft className="w-3.5 h-3.5 mr-0.5" />
-              Prev
-            </Button>
-            <span className="px-2 font-mono text-[11px]">
-              Page {page} / {totalPages.toLocaleString('en-IN')}
-            </span>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={page >= totalPages}
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              className="h-7 px-2 text-xs border-zinc-200"
-            >
-              Next
-              <ChevronRight className="w-3.5 h-3.5 ml-0.5" />
-            </Button>
-          </div>
-        </div>
+        <PaginationControls
+          currentPage={page}
+          totalPages={totalPages}
+          totalItems={total}
+          limit={limit}
+          onPageChange={setPage}
+          onLimitChange={(nextLimit) => {
+            setLimit(Math.min(20, nextLimit))
+            setPage(1)
+          }}
+        />
       </Card>
 
       {/* Add / Edit Dialog */}

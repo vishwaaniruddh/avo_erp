@@ -21,6 +21,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { PaginationControls } from '@/components/ui/pagination'
+import { useClientPagination } from '@/hooks/useClientPagination'
 import { Dialog, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
 import { isValidEmail, getEmailError } from '@/lib/validation'
 import type { EmailSetting } from '@/types'
@@ -222,6 +224,8 @@ export function EmailSettingsPage() {
     })
   }, [settings, search])
 
+  const settingsPagination = useClientPagination(filteredSettings, 20)
+
   return (
     <div className="space-y-4">
       {/* Page Header */}
@@ -329,16 +333,16 @@ export function EmailSettingsPage() {
       <Card className="border-zinc-200 shadow-2xs overflow-hidden">
         <div className="overflow-x-auto">
           <Table className="min-w-[750px]">
-            <TableHeader className="bg-zinc-50/80 border-b border-zinc-200">
+            <TableHeader>
               <TableRow>
-                <TableHead className="font-semibold text-zinc-600 text-[11px] w-10 text-center">#</TableHead>
-                <TableHead className="font-semibold text-zinc-600 text-[11px]">Configuration</TableHead>
-                <TableHead className="font-semibold text-zinc-600 text-[11px]">Host & Port</TableHead>
-                <TableHead className="font-semibold text-zinc-600 text-[11px]">Username</TableHead>
-                <TableHead className="font-semibold text-zinc-600 text-[11px]">Sender Identity</TableHead>
-                <TableHead className="font-semibold text-zinc-600 text-[11px]">Encryption</TableHead>
-                <TableHead className="font-semibold text-zinc-600 text-[11px] text-center">Status</TableHead>
-                <TableHead className="text-right font-semibold text-zinc-600 text-[11px]">Action</TableHead>
+                <TableHead className="text-[11px] w-10 text-center">#</TableHead>
+                <TableHead className="text-[11px]">Configuration</TableHead>
+                <TableHead className="text-[11px]">Host & Port</TableHead>
+                <TableHead className="text-[11px]">Username</TableHead>
+                <TableHead className="text-[11px]">Sender Identity</TableHead>
+                <TableHead className="text-[11px]">Encryption</TableHead>
+                <TableHead className="text-[11px] text-center">Status</TableHead>
+                <TableHead className="text-right text-[11px]">Action</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -355,10 +359,10 @@ export function EmailSettingsPage() {
                   </TableCell>
                 </TableRow>
               ) : (
-                filteredSettings.map((item, idx) => (
+                settingsPagination.paginatedItems.map((item, idx) => (
                   <TableRow key={item.id} className="hover:bg-zinc-50/60 border-b border-zinc-100 transition-colors">
                     <TableCell className="text-center font-mono text-[11px] text-zinc-400 whitespace-nowrap">
-                      {idx + 1}
+                      {settingsPagination.offset + idx + 1}
                     </TableCell>
                     <TableCell className="whitespace-nowrap">
                       <div className="font-medium text-zinc-900 text-xs">{item.title}</div>
@@ -431,6 +435,16 @@ export function EmailSettingsPage() {
             </TableBody>
           </Table>
         </div>
+        {settingsPagination.totalItems > 0 && (
+          <PaginationControls
+            currentPage={settingsPagination.currentPage}
+            totalPages={settingsPagination.totalPages}
+            totalItems={settingsPagination.totalItems}
+            limit={settingsPagination.limit}
+            onPageChange={settingsPagination.setPage}
+            onLimitChange={settingsPagination.setLimit}
+          />
+        )}
       </Card>
 
       {/* Add / Edit Dialog */}

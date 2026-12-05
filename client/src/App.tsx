@@ -24,6 +24,7 @@ import { InventoryDispatchPage } from '@/pages/inventory/InventoryDispatchPage'
 import { InventoryFreightPage } from '@/pages/inventory/InventoryFreightPage'
 import { InventoryClaimsPage } from '@/pages/inventory/InventoryClaimsPage'
 import { InventoryAuditPage } from '@/pages/inventory/InventoryAuditPage'
+import { InventoryCategoriesPage } from '@/pages/inventory/InventoryCategoriesPage'
 import { Products } from '@/pages/Products'
 import { useAuthStore } from '@/store/authStore'
 import { useSiteSettingsStore } from '@/store/siteSettingsStore'
@@ -236,6 +237,14 @@ export default function App() {
               }
             />
             <Route
+              path="sales/orders"
+              element={
+                <RequireOrders>
+                  <Orders />
+                </RequireOrders>
+              }
+            />
+            <Route
               path="sales/:tab"
               element={
                 <RequireSales>
@@ -317,6 +326,14 @@ export default function App() {
               element={
                 <RequireInventory>
                   <InventoryAuditPage />
+                </RequireInventory>
+              }
+            />
+            <Route
+              path="inventory/categories"
+              element={
+                <RequireInventory>
+                  <InventoryCategoriesPage />
                 </RequireInventory>
               }
             />

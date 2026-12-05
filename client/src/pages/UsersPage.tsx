@@ -12,6 +12,8 @@ import {
   Edit2,
   Trash2,
   UserCheck,
+  Copy,
+  Check,
 } from 'lucide-react'
 import { identityApi } from '@/api/services'
 import { useAuthStore } from '@/store/authStore'
@@ -20,6 +22,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { PaginationControls } from '@/components/ui/pagination'
+import { useClientPagination } from '@/hooks/useClientPagination'
 import { Dialog, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
 import { isValidEmail, getEmailError } from '@/lib/validation'
 import type { RoleType, ScopeType, LevelType, User } from '@/types'
@@ -59,16 +63,29 @@ export function UsersPage() {
   const [selectedRoleType, setSelectedRoleType] = useState<string>('ALL')
   const [selectedScope, setSelectedScope] = useState<string>('ALL')
   const [selectedLevel, setSelectedLevel] = useState<string>('ALL')
+  const [selectedBranch, setSelectedBranch] = useState<string>('ALL')
 
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [editingUser, setEditingUser] = useState<User | null>(null)
+  const [copiedUserId, setCopiedUserId] = useState<number | null>(null)
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null)
+
+  const handleCopyTempPassword = (userId: number, value: string) => {
+    navigator.clipboard?.writeText(value).catch(() => {})
+    setCopiedUserId(userId)
+    setTimeout(() => {
+      setCopiedUserId((prev) => (prev === userId ? null : prev))
+    }, 1500)
+  }
 
   // Form State
   const [name, setName] = useState('')
+  const [username, setUsername] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [designation, setDesignation] = useState('')
+  const [phone, setPhone] = useState('')
+  const [empCode, setEmpCode] = useState('')
   const [roleType, setRoleType] = useState<RoleType>('Sales')
   const [scope, setScope] = useState<ScopeType>('own')
   const [level, setLevel] = useState<LevelType>('L1')
@@ -127,23 +144,39 @@ export function UsersPage() {
     },
   })
 
+  const uniqueBranches = useMemo(() => {
+    const set = new Set<string>()
+    users.forEach((u: User) => {
+      if (u.branch) set.add(u.branch)
+    })
+    return Array.from(set).sort()
+  }, [users])
+
   // Filtered Users
   const filteredUsers = useMemo(() => {
+    const q = search.toLowerCase().trim()
     return users.filter((u: User) => {
       const matchSearch =
-        !search ||
-        u.name.toLowerCase().includes(search.toLowerCase()) ||
-        u.email.toLowerCase().includes(search.toLowerCase()) ||
-        (u.designation && u.designation.toLowerCase().includes(search.toLowerCase())) ||
-        (u.department && u.department.toLowerCase().includes(search.toLowerCase()))
+        !q ||
+        u.name.toLowerCase().includes(q) ||
+        u.email.toLowerCase().includes(q) ||
+        (u.username && u.username.toLowerCase().includes(q)) ||
+        (u.phone && u.phone.toLowerCase().includes(q)) ||
+        (u.emp_code && u.emp_code.toLowerCase().includes(q)) ||
+        (u.branch && u.branch.toLowerCase().includes(q)) ||
+        (u.designation && u.designation.toLowerCase().includes(q)) ||
+        (u.department && u.department.toLowerCase().includes(q))
 
       const matchRole = selectedRoleType === 'ALL' || u.role_type === selectedRoleType
       const matchScope = selectedScope === 'ALL' || u.scope === selectedScope
       const matchLevel = selectedLevel === 'ALL' || u.level === selectedLevel
+      const matchBranch = selectedBranch === 'ALL' || (u.branch || '') === selectedBranch
 
-      return matchSearch && matchRole && matchScope && matchLevel
+      return matchSearch && matchRole && matchScope && matchLevel && matchBranch
     })
-  }, [users, search, selectedRoleType, selectedScope, selectedLevel])
+  }, [users, search, selectedRoleType, selectedScope, selectedLevel, selectedBranch])
+
+  const usersPagination = useClientPagination(filteredUsers, 20)
 
   // Stats calculation
   const stats = useMemo(() => {
@@ -157,8 +190,11 @@ export function UsersPage() {
   const openCreateModal = () => {
     setEditingUser(null)
     setName('')
+    setUsername('')
     setEmail('')
     setPassword('')
+    setPhone('')
+    setEmpCode('')
     setDesignation('Sales Executive')
     setRoleType('Sales')
     setScope('own')
@@ -173,8 +209,11 @@ export function UsersPage() {
   const openEditModal = (target: User) => {
     setEditingUser(target)
     setName(target.name)
+    setUsername(target.username || '')
     setEmail(target.email)
     setPassword('')
+    setPhone(target.phone || '')
+    setEmpCode(target.emp_code || '')
     setDesignation(target.designation || '')
     setRoleType(target.role_type)
     setScope(target.scope)
@@ -194,11 +233,14 @@ export function UsersPage() {
     }
     const payload: any = {
       name,
+      username: username.trim() || null,
       email,
       role_type: roleType,
       scope,
       level,
       designation,
+      phone: phone.trim() || null,
+      emp_code: empCode.trim() || null,
       department,
       region,
       branch,
@@ -299,18 +341,19 @@ export function UsersPage() {
             <div className="relative flex-1">
               <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-zinc-400" />
               <Input
-                placeholder="Search by name, email, department..."
+                placeholder="Search name, User ID, Emp Code, phone, email, branch..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="h-8 pl-8 text-xs bg-zinc-50/50 border-zinc-200 focus:bg-white"
+                className="h-8 pl-8 text-xs"
               />
             </div>
 
             {/* Role Filter */}
             <select
+              aria-label="Filter by Role Type"
               value={selectedRoleType}
               onChange={(e) => setSelectedRoleType(e.target.value)}
-              className="h-8 px-2.5 text-xs bg-zinc-50/50 border border-zinc-200 rounded-md text-zinc-700 focus:bg-white focus:outline-hidden focus:border-zinc-400"
+              className="h-8 px-1 text-xs text-zinc-700 focus:outline-hidden"
             >
               <option value="ALL">All Roles ({ROLE_TYPES.length})</option>
               {ROLE_TYPES.map((rt) => (
@@ -320,11 +363,27 @@ export function UsersPage() {
               ))}
             </select>
 
+            {/* Branch Filter */}
+            <select
+              aria-label="Filter by Branch"
+              value={selectedBranch}
+              onChange={(e) => setSelectedBranch(e.target.value)}
+              className="h-8 max-w-[180px] px-1 text-xs text-zinc-700 focus:outline-hidden"
+            >
+              <option value="ALL">All Branches ({uniqueBranches.length})</option>
+              {uniqueBranches.map((br) => (
+                <option key={br} value={br}>
+                  {br}
+                </option>
+              ))}
+            </select>
+
             {/* Scope Filter */}
             <select
+              aria-label="Filter by Scope"
               value={selectedScope}
               onChange={(e) => setSelectedScope(e.target.value)}
-              className="h-8 px-2.5 text-xs bg-zinc-50/50 border border-zinc-200 rounded-md text-zinc-700 focus:bg-white focus:outline-hidden focus:border-zinc-400"
+              className="h-8 px-1 text-xs text-zinc-700 focus:outline-hidden"
             >
               <option value="ALL">All Scopes</option>
               <option value="own">Own Data Only</option>
@@ -335,9 +394,10 @@ export function UsersPage() {
 
             {/* Level Filter */}
             <select
+              aria-label="Filter by Level"
               value={selectedLevel}
               onChange={(e) => setSelectedLevel(e.target.value)}
-              className="h-8 px-2.5 text-xs bg-zinc-50/50 border border-zinc-200 rounded-md text-zinc-700 focus:bg-white focus:outline-hidden focus:border-zinc-400"
+              className="h-8 px-1 text-xs text-zinc-700 focus:outline-hidden"
             >
               <option value="ALL">All Levels</option>
               <option value="L1">L1 - Staff</option>
@@ -345,13 +405,14 @@ export function UsersPage() {
               <option value="L3">L3 - Director</option>
             </select>
 
-            {(search || selectedRoleType !== 'ALL' || selectedScope !== 'ALL' || selectedLevel !== 'ALL') && (
+            {(search || selectedRoleType !== 'ALL' || selectedBranch !== 'ALL' || selectedScope !== 'ALL' || selectedLevel !== 'ALL') && (
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => {
                   setSearch('')
                   setSelectedRoleType('ALL')
+                  setSelectedBranch('ALL')
                   setSelectedScope('ALL')
                   setSelectedLevel('ALL')
                 }}
@@ -367,38 +428,39 @@ export function UsersPage() {
       {/* Users Table */}
       <Card className="border-zinc-200 shadow-2xs overflow-hidden">
         <div className="overflow-x-auto">
-          <Table className="min-w-[850px]">
-            <TableHeader className="bg-zinc-50/80 border-b border-zinc-200">
+          <Table tableKey="identity_users_directory" className="min-w-[960px]">
+            <TableHeader>
               <TableRow>
-                <TableHead className="font-semibold text-zinc-600 text-[11px] w-10 text-center">#</TableHead>
-                <TableHead className="font-semibold text-zinc-600 text-[11px]">User</TableHead>
-                <TableHead className="font-semibold text-zinc-600 text-[11px]">Role Type</TableHead>
-                <TableHead className="font-semibold text-zinc-600 text-[11px]">Scope</TableHead>
-                <TableHead className="font-semibold text-zinc-600 text-[11px] text-center">Level</TableHead>
-                <TableHead className="font-semibold text-zinc-600 text-[11px]">Department & Hub</TableHead>
-                <TableHead className="font-semibold text-zinc-600 text-[11px]">Manager</TableHead>
-                <TableHead className="text-right font-semibold text-zinc-600 text-[11px]">Action</TableHead>
+                <TableHead className="text-[11px] w-10 text-center">#</TableHead>
+                <TableHead className="text-[11px]">User</TableHead>
+                <TableHead className="text-[11px]">Temporary Password</TableHead>
+                <TableHead className="text-[11px]">Role Type</TableHead>
+                <TableHead className="text-[11px]">Scope</TableHead>
+                <TableHead className="text-[11px] text-center">Level</TableHead>
+                <TableHead className="text-[11px]">Department & Hub</TableHead>
+                <TableHead className="text-[11px]">Manager</TableHead>
+                <TableHead className="text-right text-[11px]">Action</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {isLoading ? (
                 <TableRow>
-                  <TableCell colSpan={8} className="text-center py-8 text-zinc-400 text-xs">
+                  <TableCell colSpan={9} className="text-center py-8 text-zinc-400 text-xs">
                     Loading users...
                   </TableCell>
                 </TableRow>
               ) : filteredUsers.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={8} className="text-center py-8 text-zinc-400 text-xs">
+                  <TableCell colSpan={9} className="text-center py-8 text-zinc-400 text-xs">
                     No users found matching your search filter.
                   </TableCell>
                 </TableRow>
               ) : (
-                filteredUsers.map((u: User, idx: number) => (
+                usersPagination.paginatedItems.map((u: User, idx: number) => (
                   <TableRow key={u.id} className="hover:bg-zinc-50/60 transition-colors">
                     {/* # Serial Number */}
                     <TableCell className="text-center font-mono text-[11px] text-zinc-400 w-10">
-                      {idx + 1}
+                      {usersPagination.offset + idx + 1}
                     </TableCell>
 
                     {/* User & Email */}
@@ -413,17 +475,50 @@ export function UsersPage() {
                             .toUpperCase()}
                         </div>
                         <div className="truncate">
-                          <div className="font-medium text-zinc-900 text-xs flex items-center gap-1">
-                            {u.name}
+                          <div className="font-medium text-zinc-900 text-xs flex items-center gap-1.5">
+                            <span>{u.name}</span>
+                            {u.username && (
+                              <span className="text-[10px] font-mono px-1 rounded bg-blue-50 text-blue-700 border border-blue-200">
+                                {u.username}
+                              </span>
+                            )}
                             {currentUser?.id === u.id && (
                               <span className="text-[9px] font-semibold uppercase px-1 rounded bg-zinc-100 text-zinc-700 border border-zinc-200">
                                 You
                               </span>
                             )}
                           </div>
-                          <div className="text-[11px] text-zinc-400 truncate">{u.email}</div>
+                          <div className="text-[11px] text-zinc-400 truncate flex items-center gap-2">
+                            <span>{u.email}</span>
+                            {u.phone && <span className="text-zinc-500">· {u.phone}</span>}
+                          </div>
                         </div>
                       </div>
+                    </TableCell>
+
+                    {/* Temporary Password */}
+                    <TableCell>
+                      {u.temp_password ? (
+                        <div className="inline-flex items-center gap-1.5">
+                          <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-amber-50 text-amber-900 border border-amber-200 select-all">
+                            {u.temp_password}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleCopyTempPassword(u.id, u.temp_password!)}
+                            title="Copy temporary password"
+                            className="p-1 rounded text-zinc-400 hover:text-zinc-800 hover:bg-zinc-100 transition-colors cursor-pointer"
+                          >
+                            {copiedUserId === u.id ? (
+                              <Check className="w-3 h-3 text-emerald-600" />
+                            ) : (
+                              <Copy className="w-3 h-3" />
+                            )}
+                          </button>
+                        </div>
+                      ) : (
+                        <span className="text-[11px] text-zinc-400 italic">—</span>
+                      )}
                     </TableCell>
 
                     {/* Role Type */}
@@ -450,7 +545,14 @@ export function UsersPage() {
                     {/* Department & Location */}
                     <TableCell>
                       <div className="text-xs">
-                        <div className="font-normal text-zinc-800">{u.designation || u.department}</div>
+                        <div className="font-normal text-zinc-800 flex items-center gap-1.5">
+                          <span>{u.designation || u.department}</span>
+                          {u.emp_code && (
+                            <span className="text-[10px] font-mono px-1 rounded bg-zinc-100 text-zinc-700 border border-zinc-200">
+                              {u.emp_code}
+                            </span>
+                          )}
+                        </div>
                         <div className="text-[10px] text-zinc-400 flex items-center gap-0.5 mt-0.5">
                           <MapPin className="w-2.5 h-2.5 text-zinc-400" />
                           {u.branch || 'Delhi Central Hub'}
@@ -491,11 +593,14 @@ export function UsersPage() {
                             setUserToDelete(u)
                             setIsDeleteModalOpen(true)
                           }}
-                          disabled={currentUser?.id === u.id || u.id === 1}
+                          disabled={
+                            currentUser?.id === u.id ||
+                            u.username?.toLowerCase() === 'masteradmin'
+                          }
                           title={
                             currentUser?.id === u.id
                               ? 'Cannot delete your own active account'
-                              : u.id === 1
+                              : u.username?.toLowerCase() === 'masteradmin'
                               ? 'Primary administrator cannot be deleted'
                               : 'Delete user'
                           }
@@ -512,6 +617,16 @@ export function UsersPage() {
             </TableBody>
           </Table>
         </div>
+        {usersPagination.totalItems > 0 && (
+          <PaginationControls
+            currentPage={usersPagination.currentPage}
+            totalPages={usersPagination.totalPages}
+            totalItems={usersPagination.totalItems}
+            limit={usersPagination.limit}
+            onPageChange={usersPagination.setPage}
+            onLimitChange={usersPagination.setLimit}
+          />
+        )}
       </Card>
 
       {/* User Provisioning / Edit Modal Dialog */}
@@ -563,7 +678,7 @@ export function UsersPage() {
             {/* Password */}
             <div className="space-y-1">
               <Label htmlFor="u_pass" className="text-xs font-medium text-zinc-700">
-                {editingUser ? 'Password (Blank = Keep Current)' : 'Initial Password *'}
+                {editingUser ? 'Temporary Password (Blank = Keep Current)' : 'Temporary Password *'}
               </Label>
               <Input
                 id="u_pass"
@@ -584,7 +699,42 @@ export function UsersPage() {
                 value={designation}
                 onChange={(e) => setDesignation(e.target.value)}
                 placeholder="e.g. Senior Bidding Engineer"
-                className="h-8 text-xs bg-zinc-50/50 border-zinc-200"
+                className="h-8 text-xs"
+              />
+            </div>
+
+            {/* User ID / Legacy Username */}
+            <div className="space-y-1">
+              <Label htmlFor="u_username" className="text-xs font-medium text-zinc-700">User ID / Username</Label>
+              <Input
+                id="u_username"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="e.g. vijay3208"
+                className="h-8 text-xs"
+              />
+            </div>
+
+            {/* Phone & Emp Code */}
+            <div className="space-y-1">
+              <Label htmlFor="u_phone" className="text-xs font-medium text-zinc-700">Mobile / Contact Number</Label>
+              <Input
+                id="u_phone"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="e.g. 9830719531"
+                className="h-8 text-xs"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <Label htmlFor="u_empcode" className="text-xs font-medium text-zinc-700">Employee Code</Label>
+              <Input
+                id="u_empcode"
+                value={empCode}
+                onChange={(e) => setEmpCode(e.target.value)}
+                placeholder="e.g. A000186"
+                className="h-8 text-xs"
               />
             </div>
 

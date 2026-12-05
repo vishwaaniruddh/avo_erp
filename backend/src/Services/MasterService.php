@@ -839,7 +839,7 @@ class MasterService
     private function executePaginatedQuery(string $countSql, string $dataSql, array $params, array $filters): array
     {
         $page = max(1, (int)($filters['page'] ?? 1));
-        $limit = max(1, min(100, (int)($filters['limit'] ?? 25)));
+        $limit = max(1, min(20, (int)($filters['limit'] ?? 20)));
         $offset = ($page - 1) * $limit;
 
         $cntStmt = $this->pdo->prepare($countSql);

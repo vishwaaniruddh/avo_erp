@@ -18,6 +18,8 @@ export function Navbar({ onToggleMenu, isSidebarCollapsed = false, onToggleColla
     ? 'Commercial & Billing — Invoices'
     : location.pathname.startsWith('/sales')
     ? 'Commercial & Bidding'
+    : location.pathname.startsWith('/inventory/categories')
+    ? 'Operations: Product Categories'
     : location.pathname.startsWith('/inventory/audit')
     ? 'Operations: Inventory Audit Engine'
     : location.pathname.startsWith('/inventory')

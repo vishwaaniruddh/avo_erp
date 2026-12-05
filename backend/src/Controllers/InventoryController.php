@@ -196,6 +196,31 @@ class InventoryController extends BaseController
         );
     }
 
+    public function getProductCategories(Request $request): void
+    {
+        $this->ok($this->service->getProductCategories($request->getQueryParams()), 'Product categories fetched');
+    }
+
+    public function createProductCategory(Request $request): void
+    {
+        $this->handleMutation(fn() => $this->service->createProductCategory($request->input(), $request->getUser() ?? []), true, 'Product category created');
+    }
+
+    public function updateProductCategory(Request $request): void
+    {
+        $id = (int)$request->param('id');
+        $this->handleMutation(fn() => $this->service->updateProductCategory($id, $request->input(), $request->getUser() ?? []), false, 'Product category updated');
+    }
+
+    public function deleteProductCategory(Request $request): void
+    {
+        $id = (int)$request->param('id');
+        $this->handleMutation(function () use ($id, $request) {
+            $this->service->deleteProductCategory($id, $request->getUser() ?? []);
+            return null;
+        }, false, 'Product category deleted');
+    }
+
     private function handleMutation(callable $fn, bool $isCreated, string $message): void
     {
         try {

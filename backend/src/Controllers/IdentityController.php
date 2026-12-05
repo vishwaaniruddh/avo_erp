@@ -19,7 +19,7 @@ class IdentityController extends BaseController
 
     public function getUsers(Request $request): void
     {
-        $users = IdentityService::getAllUsers();
+        $users = IdentityService::getAllUsers($request->getUser());
         $this->ok($users, 'User directory retrieved');
     }
 

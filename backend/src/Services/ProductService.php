@@ -23,17 +23,65 @@ class ProductService
         return $products;
     }
 
-    public static function getPaginated(int $page = 1, int $limit = 10, string $search = ''): array
+    private static function buildFilterQuery(string $search = '', array $filters = []): array
     {
         $where = '1=1';
         $params = [];
 
-        if (!empty($search)) {
-            $where .= ' AND (name LIKE :search OR sku LIKE :search OR category LIKE :search)';
+        if ($search !== '') {
+            $where .= ' AND (name LIKE :search OR sku LIKE :search OR category LIKE :search OR description LIKE :search)';
             $params[':search'] = "%{$search}%";
         }
 
-        return Product::paginate($page, $limit, $where, $params, 'id ASC');
+        $category = trim((string) ($filters['category'] ?? ''));
+        if ($category !== '' && strtoupper($category) !== 'ALL') {
+            $where .= ' AND category = :category';
+            $params[':category'] = $category;
+        }
+
+        $stockStatus = trim((string) ($filters['stock_status'] ?? ''));
+        if ($stockStatus === 'in_stock') {
+            $where .= ' AND stock_quantity > 0';
+        } elseif ($stockStatus === 'low_stock') {
+            $where .= ' AND stock_quantity > 0 AND stock_quantity <= reorder_level';
+        } elseif ($stockStatus === 'out_of_stock') {
+            $where .= ' AND stock_quantity <= 0';
+        }
+
+        $unit = trim((string) ($filters['unit'] ?? ''));
+        if ($unit !== '' && strtoupper($unit) !== 'ALL') {
+            $where .= ' AND unit = :unit';
+            $params[':unit'] = $unit;
+        }
+
+        $sortMap = [
+            'id_asc' => 'id ASC',
+            'name_asc' => 'name ASC, id ASC',
+            'name_desc' => 'name DESC, id ASC',
+            'stock_desc' => 'stock_quantity DESC, id ASC',
+            'stock_asc' => 'stock_quantity ASC, id ASC',
+            'price_desc' => 'selling_price DESC, id ASC',
+            'price_asc' => 'selling_price ASC, id ASC',
+        ];
+        $sortKey = trim((string) ($filters['sort'] ?? 'id_asc'));
+        $orderBy = $sortMap[$sortKey] ?? 'id ASC';
+
+        return [$where, $params, $orderBy];
+    }
+
+    public static function getPaginated(int $page = 1, int $limit = 10, string $search = '', array $filters = []): array
+    {
+        [$where, $params, $orderBy] = self::buildFilterQuery($search, $filters);
+        return Product::paginate($page, $limit, $where, $params, $orderBy);
+    }
+
+    public static function getFilteredAll(string $search = '', array $filters = []): array
+    {
+        [$where, $params, $orderBy] = self::buildFilterQuery($search, $filters);
+        $pdo = Database::getConnection();
+        $stmt = $pdo->prepare("SELECT * FROM products WHERE {$where} ORDER BY {$orderBy}");
+        $stmt->execute($params);
+        return $stmt->fetchAll(\PDO::FETCH_ASSOC);
     }
 
     public static function getById(int $id): ?array

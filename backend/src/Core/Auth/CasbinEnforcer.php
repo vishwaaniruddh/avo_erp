@@ -116,9 +116,17 @@ class CasbinEnforcer
         // SPECIAL SECURITY GATE: Sales, Marketing, Tender & Bid Platform (06/09)
         // =========================================================================
         if (preg_match('#^/api/sales#', $path)) {
+            // M4 CFO Cryptographic Credit Override & Solar EPC Release Gate: Admin / Executive / L3 Finance
+            if (preg_match('#^/api/sales/orders/\d+/(cfo-override|cfo-epc-approve)$#', $path)) {
+                return ($roleType === 'Finance' && $level === 'L3') || in_array($roleType, ['Executive', 'Admin'], true);
+            }
             // Below-MSP approval gate: requires VP / Director (L3) or Executive / Admin
             if (preg_match('#^/api/sales/quotes/\d+/approve#', $path)) {
                 return in_array($roleType, ['Executive', 'Admin']) || $level === 'L3';
+            }
+            // Operations/Warehouse read-only visibility on Sales Orders register
+            if ($method === 'GET' && preg_match('#^/api/sales/orders#', $path) && $roleType === 'Operations/Warehouse') {
+                return true;
             }
             // General Sales access: Sales, Executive, Admin, Finance, Project
             return in_array($roleType, ['Sales', 'Executive', 'Admin', 'Finance', 'Project']);

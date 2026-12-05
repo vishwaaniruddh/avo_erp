@@ -10,12 +10,12 @@ class AuthController extends BaseController
 {
     public function login(Request $request): void
     {
-        $email = trim((string) $request->input('email', ''));
+        $email = trim((string) ($request->input('email') ?? $request->input('username') ?? ''));
         $password = (string) $request->input('password', '');
 
         if (empty($email) || empty($password)) {
-            $this->unprocessable('Email and password are required', [
-                'email' => empty($email) ? 'Email is required' : null,
+            $this->unprocessable('Email or User ID and password are required', [
+                'email' => empty($email) ? 'Email or User ID is required' : null,
                 'password' => empty($password) ? 'Password is required' : null,
             ]);
             return;

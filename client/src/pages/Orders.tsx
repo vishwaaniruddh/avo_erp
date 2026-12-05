@@ -14,8 +14,16 @@ import {
   ArrowRight,
   ShieldCheck,
   Edit3,
+  KeyRound,
+  PauseCircle,
+  PlayCircle,
+  AlertTriangle,
+  Wifi,
+  Layers,
+  Activity,
+  ClipboardList,
 } from 'lucide-react'
-import { customerApi, orderApi, invoiceApi } from '@/api/services'
+import { customerApi, orderApi, invoiceApi, salesOrderM4Api } from '@/api/services'
 import { useAuthStore } from '@/store/authStore'
 import { useSiteSettingsStore } from '@/store/siteSettingsStore'
 import { Card, CardContent } from '@/components/ui/card'
@@ -26,6 +34,13 @@ import { Badge } from '@/components/ui/badge'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { PaginationControls } from '@/components/ui/pagination'
 import { Dialog, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
+import { M4OrderWizardTab } from '@/components/sales-m4/M4OrderWizardTab'
+import { M4CreditHoldWatchlistTab } from '@/components/sales-m4/M4CreditHoldWatchlistTab'
+import { M4TallyOutboxTab } from '@/components/sales-m4/M4TallyOutboxTab'
+import { M4ZeroValueOpexTab } from '@/components/sales-m4/M4ZeroValueOpexTab'
+import { M4CfoOverrideDialog } from '@/components/sales-m4/M4CfoOverrideDialog'
+import { M4PlaceHoldDialog } from '@/components/sales-m4/M4PlaceHoldDialog'
+import { M4_SUPPLY_TYPE_LIST, getSupplyTypeMeta, M4_HOLD_REASON_LABELS } from '@/components/sales-m4/m4Constants'
 import { formatCurrency, formatDate } from '@/lib/utils'
 import type { Customer, Order, PaginatedResult } from '@/types'
 
@@ -64,14 +79,17 @@ const STATUS_BADGES: Record<string, 'default' | 'secondary' | 'warning' | 'succe
   draft: 'secondary',
   pending_approval: 'warning',
   approved: 'default',
+  on_hold: 'destructive',
   invoiced: 'success',
   rejected: 'destructive',
 }
 
+type M4TabKey = 'register' | 'wizard' | 'credit' | 'tally' | 'opex'
+
 export function Orders() {
   const queryClient = useQueryClient()
   const baseId = useId()
-  const { canApproveOrders, canGenerateInvoices } = useAuthStore()
+  const { canApproveOrders, canGenerateInvoices, canCfoWriteOffClaims } = useAuthStore()
   const siteSettings = useSiteSettingsStore((s) => s.settings)
   const currencySymbol = siteSettings.currency_symbol || '₹'
   const companyInitials = (siteSettings.company_name || siteSettings.site_title || 'AV')
@@ -82,9 +100,25 @@ export function Orders() {
     .toUpperCase()
 
   const [searchParams, setSearchParams] = useSearchParams()
+  const rawTab = (searchParams.get('tab') || 'register') as M4TabKey
+  const activeTab: M4TabKey = ['register', 'wizard', 'credit', 'tally', 'opex'].includes(rawTab)
+    ? rawTab
+    : 'register'
+
+  const setActiveTab = (nextTab: M4TabKey) => {
+    const next = new URLSearchParams(searchParams)
+    if (nextTab === 'register') {
+      next.delete('tab')
+    } else {
+      next.set('tab', nextTab)
+    }
+    setSearchParams(next, { replace: true })
+  }
+
   const [page, setPage] = useState(1)
-  const [limit, setLimit] = useState(10)
+  const [limit, setLimit] = useState(20)
   const status = searchParams.get('status') || ''
+  const [supplyTypeFilter, setSupplyTypeFilter] = useState('')
   const [search, setSearch] = useState('')
 
   const setStatus = (nextStatus: string) => {
@@ -101,6 +135,10 @@ export function Orders() {
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null)
   const [rejectModalOrder, setRejectModalOrder] = useState<Order | null>(null)
   const [rejectReason, setRejectReason] = useState('Credit score or delivery term mismatch')
+  const [cfoModalOrder, setCfoModalOrder] = useState<Order | null>(null)
+  const [cfoError, setCfoError] = useState<string | null>(null)
+  const [holdDialogState, setHoldDialogState] = useState<{ mode: 'place' | 'release'; order: Order } | null>(null)
+  const [holdError, setHoldError] = useState<string | null>(null)
   const [draftInvoice, setDraftInvoice] = useState<DraftInvoiceState | null>(null)
   const [draftStep, setDraftStep] = useState<'edit' | 'preview'>('edit')
   const [loadingDraftId, setLoadingDraftId] = useState<number | null>(null)
@@ -116,19 +154,26 @@ export function Orders() {
     },
   })
 
-  // Fetch paginated orders
+  // Fetch paginated M4 Sales Orders
   const { data, isLoading } = useQuery({
-    queryKey: ['orders', page, limit, status, search],
-    queryFn: () => orderApi.getAll({ page, limit, status, search }) as Promise<PaginatedResult<Order>>,
+    queryKey: ['sales-m4', 'orders', page, limit, status, supplyTypeFilter, search],
+    queryFn: () =>
+      salesOrderM4Api.getAll({ page, limit, status, supply_type: supplyTypeFilter, search }),
   })
 
-  // Approve Order Mutation (Approval workflow: React display actions, PHP control workflow)
+  const invalidateAllOrderQueries = () => {
+    queryClient.invalidateQueries({ queryKey: ['orders'] })
+    queryClient.invalidateQueries({ queryKey: ['sales-m4'] })
+    queryClient.invalidateQueries({ queryKey: ['dashboard-metrics'] })
+    queryClient.invalidateQueries({ queryKey: ['products'] })
+    queryClient.invalidateQueries({ queryKey: ['customers'] })
+  }
+
+  // Approve Order Mutation (legacy pending_approval workflow preserved)
   const approveMutation = useMutation({
     mutationFn: orderApi.approve,
     onSuccess: (updated) => {
-      queryClient.invalidateQueries({ queryKey: ['orders'] })
-      queryClient.invalidateQueries({ queryKey: ['dashboard-metrics'] })
-      queryClient.invalidateQueries({ queryKey: ['products'] })
+      invalidateAllOrderQueries()
       setSelectedOrder(null)
       setFeedback({ type: 'success', message: `Order ${updated.order_number} approved & inventory decremented!` })
       setTimeout(() => setFeedback(null), 4000)
@@ -142,8 +187,7 @@ export function Orders() {
   const rejectMutation = useMutation({
     mutationFn: ({ id, reason }: { id: number; reason: string }) => orderApi.reject(id, reason),
     onSuccess: (updated) => {
-      queryClient.invalidateQueries({ queryKey: ['orders'] })
-      queryClient.invalidateQueries({ queryKey: ['dashboard-metrics'] })
+      invalidateAllOrderQueries()
       setRejectModalOrder(null)
       setSelectedOrder(null)
       setFeedback({ type: 'success', message: `Order ${updated.order_number} rejected.` })
@@ -151,6 +195,64 @@ export function Orders() {
     },
     onError: (err: any) => {
       setFeedback({ type: 'error', message: err.message || 'Failed to reject order' })
+    },
+  })
+
+  // CFO Cryptographic Override Mutation (SO-10 / SO-09)
+  const cfoOverrideMutation = useMutation({
+    mutationFn: ({ orderId, reason }: { orderId: number; reason: string }) =>
+      salesOrderM4Api.cfoOverride(orderId, reason),
+    onSuccess: (updated) => {
+      invalidateAllOrderQueries()
+      setCfoModalOrder(null)
+      setCfoError(null)
+      if (selectedOrder?.id === updated.id) {
+        setSelectedOrder(updated)
+      }
+      setFeedback({
+        type: 'success',
+        message: `CFO SHA-256 Override signed for ${updated.order_number}. Stock depleted & voucher pushed to Tally outbox.`,
+      })
+      setTimeout(() => setFeedback(null), 6000)
+    },
+    onError: (err: any) => {
+      setCfoError(err?.response?.data?.message || err.message || 'Failed to execute CFO override')
+    },
+  })
+
+  // Hold / Release Hold Mutations (SO-12)
+  const placeHoldMutation = useMutation({
+    mutationFn: ({ orderId, holdReason, holdNotes }: { orderId: number; holdReason: string; holdNotes: string }) =>
+      salesOrderM4Api.placeHold(orderId, holdReason, holdNotes),
+    onSuccess: (updated) => {
+      invalidateAllOrderQueries()
+      setHoldDialogState(null)
+      setHoldError(null)
+      if (selectedOrder?.id === updated.id) setSelectedOrder(updated)
+      setFeedback({ type: 'success', message: `Order ${updated.order_number} placed on SLA Hold (${updated.hold_reason}).` })
+      setTimeout(() => setFeedback(null), 4000)
+    },
+    onError: (err: any) => {
+      setHoldError(err?.response?.data?.message || err.message || 'Failed to place hold')
+    },
+  })
+
+  const releaseHoldMutation = useMutation({
+    mutationFn: ({ orderId, poNum, notes }: { orderId: number; poNum: string; notes: string }) =>
+      salesOrderM4Api.releaseHold(orderId, { customer_po_number: poNum, notes }),
+    onSuccess: (updated) => {
+      invalidateAllOrderQueries()
+      setHoldDialogState(null)
+      setHoldError(null)
+      if (selectedOrder?.id === updated.id) setSelectedOrder(updated)
+      setFeedback({
+        type: 'success',
+        message: `Hold closed for ${updated.order_number} — current workflow status: ${updated.status.toUpperCase()}.`,
+      })
+      setTimeout(() => setFeedback(null), 5000)
+    },
+    onError: (err: any) => {
+      setHoldError(err?.response?.data?.message || err.message || 'Failed to release hold')
     },
   })
 
@@ -178,10 +280,8 @@ export function Orders() {
         })),
       }),
     onSuccess: (inv) => {
-      queryClient.invalidateQueries({ queryKey: ['orders'] })
+      invalidateAllOrderQueries()
       queryClient.invalidateQueries({ queryKey: ['invoices'] })
-      queryClient.invalidateQueries({ queryKey: ['dashboard-metrics'] })
-      queryClient.invalidateQueries({ queryKey: ['customers'] })
       queryClient.invalidateQueries({ queryKey: ['audit-logs'] })
       setDraftInvoice(null)
       setSelectedOrder(null)
@@ -204,7 +304,7 @@ export function Orders() {
     setLoadingDraftId(orderId)
     setDraftError(null)
     try {
-      const full = await orderApi.getById(orderId)
+      const full = await salesOrderM4Api.getById(orderId)
       const matchedCustomer =
         customersRaw.find(
           (c) =>
@@ -227,10 +327,10 @@ export function Orders() {
         preview_number: `INV-${addDaysIso(0).replace(/-/g, '')}-${String(full.id).padStart(5, '0')}`,
         customer_id: matchedCustomer?.id || full.customer_id,
         customer_name: full.customer_name || matchedCustomer?.name || '',
-        billing_address: matchedCustomer?.address || '',
-        customer_tax_id: matchedCustomer?.tax_number || '',
-        po_reference: quoteNoteMatch ? quoteNoteMatch[0] : full.order_number,
-        payment_terms: 'Net 30 Days',
+        billing_address: full.consignee_address || matchedCustomer?.address || '',
+        customer_tax_id: full.buyer_gstin || matchedCustomer?.tax_number || '',
+        po_reference: full.customer_po_number || (quoteNoteMatch ? quoteNoteMatch[0] : full.order_number),
+        payment_terms: full.payment_terms || 'Net 30 Days',
         due_date: addDaysIso(30),
         discount_amount: Number(full.discount_amount || 0),
         additional_charges: 0,
@@ -290,26 +390,63 @@ export function Orders() {
     invoiceMutation.mutate({ orderId: draftInvoice.order.id, draft: draftInvoice })
   }
 
+  const summary = data?.summary
+
   return (
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Sales Order Pipeline</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            Sales Order &amp; Credit Control Engine (M4)
+          </h1>
           <p className="text-sm text-slate-500">
-            Multi-stage approval workflow with automated credit and inventory validation
+            Universal Gate 1 PO verification, Buyer GSTIN vault, Credit &amp; Overdue screening, Net SLA aging, and durable Tally Outbox
           </p>
         </div>
-        <Link to="/orders/new">
-          <Button>
-            <Plus className="w-4 h-4 mr-2" />
-            Create Sales Order
-          </Button>
-        </Link>
+        <Button onClick={() => setActiveTab('wizard')}>
+          <Plus className="w-4 h-4 mr-2" />
+          New Gate 1 Sales Order
+        </Button>
+      </div>
+
+      {/* KPI Strip */}
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+        <Card>
+          <CardContent className="p-3.5">
+            <div className="text-[10px] font-bold uppercase text-slate-500">Total Sales Orders</div>
+            <div className="text-xl font-bold text-slate-900 mt-0.5">{summary?.total_orders ?? data?.pagination.total ?? 0}</div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-3.5">
+            <div className="text-[10px] font-bold uppercase text-rose-600">Gate 1.4 / Active Holds</div>
+            <div className="text-xl font-bold text-rose-700 mt-0.5">{summary?.on_hold_count ?? 0}</div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-3.5">
+            <div className="text-[10px] font-bold uppercase text-amber-700">SLA Watchlist (&gt;7d)</div>
+            <div className="text-xl font-bold text-amber-800 mt-0.5">{summary?.watchlist_alerts ?? 0}</div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-3.5">
+            <div className="text-[10px] font-bold uppercase text-indigo-700">Tally Outbox Pending</div>
+            <div className="text-xl font-bold text-indigo-800 mt-0.5">{summary?.tally_pending_count ?? 0}</div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-3.5">
+            <div className="text-[10px] font-bold uppercase text-purple-700">Zero-Value / Opex</div>
+            <div className="text-xl font-bold text-purple-800 mt-0.5">{summary?.zero_value_count ?? 0}</div>
+          </CardContent>
+        </Card>
       </div>
 
       {feedback && (
         <div
+          role="status"
           className={`p-3 rounded-lg text-xs flex items-center justify-between gap-3 ${
             feedback.type === 'success'
               ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
@@ -335,211 +472,424 @@ export function Orders() {
         </div>
       )}
 
-      {/* Quick Status Tabs */}
-      <div className="flex flex-wrap items-center gap-1.5">
+      {/* Module 10 Sub-Module Tabs */}
+      <div
+        role="tablist"
+        aria-label="Sales Order Module 10 Views"
+        className="flex items-center gap-1 border-b border-slate-200 overflow-x-auto"
+      >
         {[
-          { value: '', label: 'All Orders' },
-          { value: 'pending_approval', label: 'Pending Approval' },
-          { value: 'approved', label: 'Approved' },
-          { value: 'invoiced', label: 'Invoiced' },
-          { value: 'rejected', label: 'Rejected' },
-        ].map((tab) => {
-          const active = status === tab.value
+          { key: 'register' as M4TabKey, label: 'Sales Orders & Gate 1 Register', icon: ClipboardList },
+          { key: 'wizard' as M4TabKey, label: 'Create SO Wizard (SO-01..09)', icon: Plus },
+          { key: 'credit' as M4TabKey, label: 'Credit & Hold SLA Watchlist (SO-10, 12)', icon: Activity },
+          { key: 'tally' as M4TabKey, label: 'Tally Outbox (SO-11)', icon: Wifi },
+          { key: 'opex' as M4TabKey, label: 'Zero-Value & Opex (SO-13)', icon: Layers },
+        ].map((t) => {
+          const Icon = t.icon
+          const selected = activeTab === t.key
           return (
             <button
-              key={tab.value || 'all'}
+              key={t.key}
               type="button"
-              onClick={() => setStatus(tab.value)}
-              className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer border ${
-                active
-                  ? 'bg-slate-900 text-white border-slate-900 shadow-2xs'
-                  : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-900'
+              role="tab"
+              aria-selected={selected}
+              onClick={() => setActiveTab(t.key)}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-semibold whitespace-nowrap border-b-[3px] transition-colors cursor-pointer ${
+                selected
+                  ? 'border-slate-900 text-slate-900 bg-white'
+                  : 'border-transparent text-slate-500 hover:text-slate-800'
               }`}
             >
-              {tab.label}
+              <Icon className="w-3.5 h-3.5" />
+              {t.label}
             </button>
           )
         })}
       </div>
 
-      {/* Filter Toolbar */}
-      <Card>
-        <CardContent className="p-4 flex flex-col sm:flex-row gap-4 items-center justify-between">
-          <div className="relative w-full sm:w-80">
-            <Search className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
-            <Input
-              type="text"
-              placeholder="Search by Order # or Customer..."
-              className="pl-9"
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value)
-                setPage(1)
-              }}
-            />
+      {activeTab === 'wizard' && (
+        <M4OrderWizardTab
+          onCreated={(created) => {
+            setActiveTab('register')
+            setFeedback({
+              type: created.status === 'on_hold' ? 'error' : 'success',
+              message:
+                created.status === 'on_hold'
+                  ? `Order ${created.order_number} created and placed ON HOLD (${created.hold_reason || created.credit_check_status}).`
+                  : `Order ${created.order_number} verified & released (${created.is_zero_value_opex ? 'Zero-Value Opex Allocation' : formatCurrency(created.grand_total)}).`,
+            })
+            setTimeout(() => setFeedback(null), 6000)
+          }}
+        />
+      )}
+
+      {activeTab === 'credit' && (
+        <M4CreditHoldWatchlistTab
+          onOpenCfoOverride={(order) => {
+            setCfoError(null)
+            setCfoModalOrder(order)
+          }}
+          onOpenPlaceHold={(order) => {
+            setHoldError(null)
+            setHoldDialogState({ mode: 'place', order })
+          }}
+          onOpenReleaseHold={(order) => {
+            setHoldError(null)
+            setHoldDialogState({ mode: 'release', order })
+          }}
+        />
+      )}
+
+      {activeTab === 'tally' && <M4TallyOutboxTab />}
+
+      {activeTab === 'opex' && <M4ZeroValueOpexTab />}
+
+      {activeTab === 'register' && (
+        <div className="space-y-4">
+          {/* Quick Status Tabs */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {[
+              { value: '', label: 'All Orders' },
+              { value: 'on_hold', label: 'Gate 1.4 Hold' },
+              { value: 'pending_approval', label: 'Pending Approval' },
+              { value: 'approved', label: 'Approved / Released' },
+              { value: 'invoiced', label: 'Invoiced' },
+              { value: 'rejected', label: 'Rejected' },
+            ].map((tab) => {
+              const active = status === tab.value
+              return (
+                <button
+                  key={tab.value || 'all'}
+                  type="button"
+                  onClick={() => setStatus(tab.value)}
+                  className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer border ${
+                    active
+                      ? 'bg-slate-900 text-white border-slate-900 shadow-2xs'
+                      : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-900'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              )
+            })}
           </div>
 
-          <div className="flex items-center space-x-2">
-            <span className="text-xs text-slate-500 font-medium">Status Filter:</span>
-              <select
-                value={status}
-                onChange={(e) => {
-                  setStatus(e.target.value)
-                }}
-                className="text-xs border border-slate-300 rounded px-2.5 py-1.5 bg-white focus:outline-none focus:ring-1 focus:ring-blue-500 font-medium"
-              >
-              <option value="">All Orders</option>
-              <option value="pending_approval">Pending Approval</option>
-              <option value="approved">Approved</option>
-              <option value="invoiced">Invoiced</option>
-              <option value="rejected">Rejected</option>
-              <option value="draft">Draft</option>
-            </select>
-          </div>
-        </CardContent>
-      </Card>
+          {/* Filter Toolbar */}
+          <Card>
+            <CardContent className="p-4 flex flex-col sm:flex-row gap-4 items-center justify-between">
+              <div className="relative w-full sm:w-80">
+                <Search className="w-4 h-4 absolute left-2 top-2 text-slate-400" />
+                <Input
+                  type="text"
+                  placeholder="Search Order #, Customer, PO # or GSTIN..."
+                  className="pl-7"
+                  value={search}
+                  onChange={(e) => {
+                    setSearch(e.target.value)
+                    setPage(1)
+                  }}
+                />
+              </div>
 
-      {/* Orders Table */}
-      <Card>
-        <CardContent className="p-0">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-10 text-center">#</TableHead>
-                <TableHead>Order #</TableHead>
-                <TableHead>Customer</TableHead>
-                <TableHead>Grand Total</TableHead>
-                <TableHead>Created By</TableHead>
-                <TableHead>Workflow Status</TableHead>
-                <TableHead>Date</TableHead>
-                <TableHead className="text-right">Approval Workflow Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {isLoading ? (
-                <TableRow>
-                  <TableCell colSpan={8} className="h-32 text-center text-slate-500">
-                    Loading sales orders...
-                  </TableCell>
-                </TableRow>
-              ) : !data || data.data.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={8} className="h-32 text-center text-slate-500">
-                    No orders found.
-                  </TableCell>
-                </TableRow>
-              ) : (
-                data.data.map((order, idx) => {
-                  const isPending = order.status === 'pending_approval'
-                  const isApproved = order.status === 'approved'
+              <div className="flex flex-wrap items-center gap-4">
+                <div className="flex items-center space-x-2">
+                  <span className="text-xs text-slate-500 font-medium">Supply Type:</span>
+                  <select
+                    aria-label="Filter by Supply Type"
+                    value={supplyTypeFilter}
+                    onChange={(e) => {
+                      setSupplyTypeFilter(e.target.value)
+                      setPage(1)
+                    }}
+                    className="text-xs h-8 border-b border-zinc-300 bg-transparent focus:outline-none font-medium"
+                  >
+                    <option value="">All Supply Types</option>
+                    {M4_SUPPLY_TYPE_LIST.map((st) => (
+                      <option key={st.key} value={st.key}>
+                        {st.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-                  return (
-                    <TableRow key={order.id}>
-                      <TableCell className="text-center font-mono text-xs text-slate-400 w-10">
-                        {(data.pagination.page - 1) * data.pagination.limit + idx + 1}
-                      </TableCell>
-                      <TableCell className="font-mono text-xs font-bold text-blue-600">
-                        <div>{order.order_number}</div>
-                        {order.notes && (
-                          <div className="text-[10px] font-sans font-normal text-slate-400 truncate max-w-[160px]" title={order.notes}>
-                            {order.notes}
-                          </div>
-                        )}
-                      </TableCell>
-                      <TableCell className="font-medium text-slate-900 max-w-[170px] truncate" title={order.customer_name}>
-                        {order.customer_name}
-                      </TableCell>
-                      <TableCell className="font-bold text-slate-900">
-                        {formatCurrency(order.grand_total)}
-                      </TableCell>
-                      <TableCell className="text-xs text-slate-500">{order.created_by_name}</TableCell>
-                      <TableCell>
-                        <Badge variant={STATUS_BADGES[order.status] || 'default'}>
-                          {order.status.replace('_', ' ').toUpperCase()}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-xs text-slate-400">{formatDate(order.created_at)}</TableCell>
-                      <TableCell className="text-right space-x-1.5">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={async () => {
-                            const full = await orderApi.getById(order.id)
-                            setSelectedOrder(full)
-                          }}
-                        >
-                          <Eye className="w-3.5 h-3.5 mr-1" />
-                          View
-                        </Button>
+                <div className="flex items-center space-x-2">
+                  <span className="text-xs text-slate-500 font-medium">Status Filter:</span>
+                  <select
+                    aria-label="Filter by Order Status"
+                    value={status}
+                    onChange={(e) => setStatus(e.target.value)}
+                    className="text-xs h-8 border-b border-zinc-300 bg-transparent focus:outline-none font-medium"
+                  >
+                    <option value="">All Orders</option>
+                    <option value="on_hold">Gate 1.4 On Hold</option>
+                    <option value="pending_approval">Pending Approval</option>
+                    <option value="approved">Approved</option>
+                    <option value="invoiced">Invoiced</option>
+                    <option value="rejected">Rejected</option>
+                    <option value="draft">Draft</option>
+                  </select>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
 
-                        {/* Approval workflow actions: React displays actions, PHP controls workflow */}
-                        {isPending && canApproveOrders() && (
-                          <>
-                            <Button
-                              variant="success"
-                              size="sm"
-                              isLoading={approveMutation.isPending}
-                              onClick={() => approveMutation.mutate(order.id)}
-                            >
-                              <Check className="w-3.5 h-3.5 mr-1" />
-                              Approve
-                            </Button>
-                            <Button
-                              variant="destructive"
-                              size="sm"
-                              onClick={() => setRejectModalOrder(order)}
-                            >
-                              <X className="w-3.5 h-3.5 mr-1" />
-                              Reject
-                            </Button>
-                          </>
-                        )}
-
-                        {isPending && !canApproveOrders() && (
-                          <span className="text-[11px] text-slate-400 italic inline-flex items-center">
-                            <Lock className="w-3 h-3 mr-1" />
-                            Awaiting Manager
-                          </span>
-                        )}
-
-                        {isApproved && canGenerateInvoices() && (
-                          <Button
-                            variant="default"
-                            size="sm"
-                            className="bg-indigo-600 hover:bg-indigo-700"
-                            isLoading={loadingDraftId === order.id}
-                            onClick={() => openInvoicePreview(order.id)}
-                          >
-                            <FileText className="w-3.5 h-3.5 mr-1" />
-                            Review &amp; Invoice
-                          </Button>
-                        )}
+          {/* Orders Table */}
+          <Card>
+            <CardContent className="p-0">
+              <Table tableKey="sales_orders_register">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="w-10 text-center">#</TableHead>
+                    <TableHead>Order &amp; Supply Type</TableHead>
+                    <TableHead>Customer &amp; GSTIN</TableHead>
+                    <TableHead>Verified PO</TableHead>
+                    <TableHead>Total</TableHead>
+                    <TableHead>Gate &amp; Status</TableHead>
+                    <TableHead>Net SLA / Tally</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {isLoading ? (
+                    <TableRow>
+                      <TableCell colSpan={8} className="h-32 text-center text-slate-500">
+                        Loading sales orders...
                       </TableCell>
                     </TableRow>
-                  )
-                })
+                  ) : !data || data.data.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={8} className="h-32 text-center text-slate-500">
+                        No orders found.
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    data.data.map((order, idx) => {
+                      const isPending = order.status === 'pending_approval'
+                      const isApproved = order.status === 'approved'
+                      const isHold = order.status === 'on_hold' || Boolean(order.is_on_hold)
+                      const isZeroOpex = Boolean(order.is_zero_value_opex)
+                      const stMeta = getSupplyTypeMeta(order.supply_type)
+                      const isCreditOrEpcHold =
+                        ['Blocked_Overdue', 'Blocked_Limit', 'Blocked_EPC'].includes(
+                          order.credit_check_status || ''
+                        ) ||
+                        ['Credit_Exposure', 'Overdue_Invoice', 'CFO_EPC_Signoff'].includes(
+                          order.hold_reason || ''
+                        )
+
+                      return (
+                        <TableRow key={order.id}>
+                          <TableCell className="text-center font-mono text-xs text-slate-400 w-10">
+                            {(data.pagination.page - 1) * data.pagination.limit + idx + 1}
+                          </TableCell>
+                          <TableCell className="text-xs">
+                            <div className="font-mono font-bold text-blue-600">{order.order_number}</div>
+                            <div className="flex flex-wrap items-center gap-1 mt-0.5">
+                              <span
+                                className={`inline-flex px-1.5 py-0.2 rounded text-[10px] font-semibold border ${stMeta.badgeClass}`}
+                              >
+                                {stMeta.label}
+                              </span>
+                              <span className="text-[10px] text-slate-400">{formatDate(order.created_at)}</span>
+                            </div>
+                          </TableCell>
+                          <TableCell className="max-w-[175px]">
+                            <div className="font-medium text-xs text-slate-900 truncate" title={order.customer_name}>
+                              {order.customer_name}
+                            </div>
+                            <div className="text-[10px] font-mono text-slate-500 truncate">
+                              {order.place_of_supply_state ? `${order.place_of_supply_state}` : 'Domestic'}
+                              {order.buyer_gstin ? ` · ${order.buyer_gstin}` : ''}
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-xs max-w-[130px]">
+                            {order.customer_po_number ? (
+                              <div>
+                                <div className="font-mono font-semibold text-slate-800 truncate" title={order.customer_po_number}>
+                                  {order.customer_po_number}
+                                </div>
+                                <div className="text-[10px] text-emerald-700 font-medium">
+                                  {order.po_verified ? 'PO Verified' : 'Pending PO'}
+                                </div>
+                              </div>
+                            ) : (
+                              <span className="text-[11px] text-slate-400">Legacy / No PO</span>
+                            )}
+                          </TableCell>
+                          <TableCell className="font-bold text-slate-900 text-xs whitespace-nowrap">
+                            {isZeroOpex ? (
+                              <div>
+                                <span className="text-purple-700 font-mono">₹0.00</span>
+                                <div className="text-[9px] text-purple-600 font-normal">Opex Asset</div>
+                              </div>
+                            ) : (
+                              formatCurrency(order.grand_total)
+                            )}
+                          </TableCell>
+                          <TableCell className="space-y-1">
+                            <div>
+                              <Badge variant={STATUS_BADGES[order.status] || 'default'}>
+                                {order.status.replace('_', ' ').toUpperCase()}
+                              </Badge>
+                            </div>
+                            {isHold && order.hold_reason && (
+                              <div className="text-[10px] font-medium text-rose-700">
+                                {M4_HOLD_REASON_LABELS[order.hold_reason] || order.hold_reason}
+                              </div>
+                            )}
+                            {!isHold && order.credit_check_status && order.credit_check_status !== 'Cleared' && (
+                              <div className="text-[10px] font-medium text-slate-600">
+                                {order.credit_check_status}
+                              </div>
+                            )}
+                          </TableCell>
+                          <TableCell className="text-xs font-mono space-y-1">
+                            <div>{order.sla ? `${order.sla.net_operating_aging_days}d Net` : '0d Net'}</div>
+                            <div>
+                              <Badge
+                                variant={
+                                  order.tally_sync_status === 'synced'
+                                    ? 'success'
+                                    : order.tally_sync_status === 'queued' || order.tally_sync_status === 'retrying'
+                                      ? 'warning'
+                                      : 'secondary'
+                                }
+                              >
+                                Tally: {(order.tally_sync_status || 'pending').toUpperCase()}
+                              </Badge>
+                            </div>
+                            {order.sla?.sla_watchlist && (
+                              <Badge variant="destructive" className="text-[9px]">
+                                <AlertTriangle className="w-2.5 h-2.5 mr-0.5" />
+                                &gt;7d Hold
+                              </Badge>
+                            )}
+                          </TableCell>
+                          <TableCell className="text-right space-x-1 whitespace-nowrap">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={async () => {
+                                const full = await salesOrderM4Api.getById(order.id)
+                                setSelectedOrder(full)
+                              }}
+                            >
+                              <Eye className="w-3.5 h-3.5 mr-1" />
+                              View
+                            </Button>
+
+                            {isHold && isCreditOrEpcHold && canCfoWriteOffClaims() && (
+                              <Button
+                                variant="destructive"
+                                size="sm"
+                                onClick={() => {
+                                  setCfoError(null)
+                                  setCfoModalOrder(order)
+                                }}
+                              >
+                                <KeyRound className="w-3.5 h-3.5 mr-1" />
+                                CFO Override
+                              </Button>
+                            )}
+
+                            {isHold && !isCreditOrEpcHold && (
+                              <Button
+                                variant="success"
+                                size="sm"
+                                onClick={() => {
+                                  setHoldError(null)
+                                  setHoldDialogState({ mode: 'release', order })
+                                }}
+                              >
+                                <PlayCircle className="w-3.5 h-3.5 mr-1" />
+                                Release Hold
+                              </Button>
+                            )}
+
+                            {!isHold && order.status !== 'invoiced' && order.status !== 'rejected' && (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => {
+                                  setHoldError(null)
+                                  setHoldDialogState({ mode: 'place', order })
+                                }}
+                              >
+                                <PauseCircle className="w-3.5 h-3.5 mr-1" />
+                                Hold
+                              </Button>
+                            )}
+
+                            {/* Legacy Approval workflow actions preserved */}
+                            {isPending && canApproveOrders() && (
+                              <>
+                                <Button
+                                  variant="success"
+                                  size="sm"
+                                  isLoading={approveMutation.isPending}
+                                  onClick={() => approveMutation.mutate(order.id)}
+                                >
+                                  <Check className="w-3.5 h-3.5 mr-1" />
+                                  Approve
+                                </Button>
+                                <Button
+                                  variant="destructive"
+                                  size="sm"
+                                  onClick={() => setRejectModalOrder(order)}
+                                >
+                                  <X className="w-3.5 h-3.5 mr-1" />
+                                  Reject
+                                </Button>
+                              </>
+                            )}
+
+                            {isPending && !canApproveOrders() && (
+                              <span className="text-[11px] text-slate-400 italic inline-flex items-center">
+                                <Lock className="w-3 h-3 mr-1" />
+                                Awaiting Manager
+                              </span>
+                            )}
+
+                            {isApproved && !isZeroOpex && canGenerateInvoices() && (
+                              <Button
+                                variant="default"
+                                size="sm"
+                                className="bg-indigo-600 hover:bg-indigo-700"
+                                isLoading={loadingDraftId === order.id}
+                                onClick={() => openInvoicePreview(order.id)}
+                              >
+                                <FileText className="w-3.5 h-3.5 mr-1" />
+                                Review &amp; Invoice
+                              </Button>
+                            )}
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })
+                  )}
+                </TableBody>
+              </Table>
+
+              {data && (
+                <PaginationControls
+                  currentPage={data.pagination.page}
+                  totalPages={data.pagination.total_pages}
+                  totalItems={data.pagination.total}
+                  limit={data.pagination.limit}
+                  onPageChange={setPage}
+                  onLimitChange={(l) => {
+                    setLimit(l)
+                    setPage(1)
+                  }}
+                />
               )}
-            </TableBody>
-          </Table>
+            </CardContent>
+          </Card>
+        </div>
+      )}
 
-          {data && (
-            <PaginationControls
-              currentPage={data.pagination.page}
-              totalPages={data.pagination.total_pages}
-              totalItems={data.pagination.total}
-              limit={data.pagination.limit}
-              onPageChange={setPage}
-              onLimitChange={(l) => {
-                setLimit(l)
-                setPage(1)
-              }}
-            />
-          )}
-        </CardContent>
-      </Card>
-
-      {/* View Order Modal */}
-      <Dialog open={!!selectedOrder} onClose={() => setSelectedOrder(null)} maxWidth="max-w-2xl">
+      {/* View Order Modal (Enriched with Module 10 Metadata) */}
+      <Dialog open={!!selectedOrder} onClose={() => setSelectedOrder(null)} maxWidth="max-w-4xl">
         <DialogHeader>
           <div className="flex items-center justify-between pr-8">
             <DialogTitle>Order Details: {selectedOrder?.order_number}</DialogTitle>
@@ -556,15 +906,45 @@ export function Orders() {
         </DialogHeader>
 
         {selectedOrder && (
-          <div className="py-4 space-y-4">
-            {/* Line items */}
+          <div className="py-4 space-y-4 text-xs">
+            {/* M4 Governance Snapshot Grid */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 bg-slate-50 border border-slate-200 rounded-xl p-3">
+              <div>
+                <div className="text-[10px] uppercase text-slate-500 font-semibold">Supply Type</div>
+                <div className="font-bold text-slate-900 mt-0.5">
+                  {getSupplyTypeMeta(selectedOrder.supply_type).label}
+                </div>
+              </div>
+              <div>
+                <div className="text-[10px] uppercase text-slate-500 font-semibold">Place of Supply &amp; GSTIN</div>
+                <div className="font-medium text-slate-900 mt-0.5">
+                  {selectedOrder.place_of_supply_state || 'Standard'}{' '}
+                  {selectedOrder.buyer_gstin ? `(${selectedOrder.buyer_gstin})` : ''}
+                </div>
+              </div>
+              <div>
+                <div className="text-[10px] uppercase text-slate-500 font-semibold">Verified Customer PO</div>
+                <div className="font-mono font-bold text-slate-900 mt-0.5">
+                  {selectedOrder.customer_po_number || 'Not recorded'}
+                </div>
+              </div>
+              <div>
+                <div className="text-[10px] uppercase text-slate-500 font-semibold">Logistics / Scope</div>
+                <div className="font-medium text-slate-900 mt-0.5">
+                  {(selectedOrder.delivery_mode || 'Site_Delivery').replace(/_/g, ' ')} ·{' '}
+                  {(selectedOrder.installation_scope || 'AVO_Scope').replace(/_/g, ' ')}
+                </div>
+              </div>
+            </div>
+
+            {/* Line items with SO-07 Site Mapping */}
             <div className="border border-slate-200 rounded-lg overflow-hidden">
-              <Table>
+              <Table tableKey="sales_order_detail_items">
                 <TableHeader>
                   <TableRow>
                     <TableHead className="w-10 text-center">#</TableHead>
-                    <TableHead>SKU</TableHead>
-                    <TableHead>Item</TableHead>
+                    <TableHead>Item &amp; SKU</TableHead>
+                    <TableHead>Target Site (SO-07)</TableHead>
                     <TableHead>Qty</TableHead>
                     <TableHead>Price</TableHead>
                     <TableHead>Tax</TableHead>
@@ -577,14 +957,21 @@ export function Orders() {
                       <TableCell className="text-center font-mono text-xs text-slate-400 w-10">
                         {idx + 1}
                       </TableCell>
-                      <TableCell className="font-mono text-xs">{item.sku}</TableCell>
-                      <TableCell className="font-medium">{item.product_name}</TableCell>
+                      <TableCell>
+                        <div className="font-medium text-slate-900">{item.product_name}</div>
+                        <div className="font-mono text-[10px] text-slate-500">{item.sku}</div>
+                      </TableCell>
+                      <TableCell className="text-[11px] text-slate-600">
+                        {item.target_site_code || item.target_site_name
+                          ? `${item.target_site_code || ''} ${item.target_site_name || ''}`.trim()
+                          : 'Central Pool'}
+                      </TableCell>
                       <TableCell>{item.quantity}</TableCell>
-                      <TableCell>{formatCurrency(item.unit_price)}</TableCell>
-                      <TableCell className="text-xs text-slate-500">
+                      <TableCell className="whitespace-nowrap">{formatCurrency(item.unit_price)}</TableCell>
+                      <TableCell className="text-xs text-slate-500 whitespace-nowrap">
                         {item.tax_rate}% ({formatCurrency(item.tax_amount)})
                       </TableCell>
-                      <TableCell className="text-right font-semibold">
+                      <TableCell className="text-right font-semibold whitespace-nowrap">
                         {formatCurrency(item.line_total)}
                       </TableCell>
                     </TableRow>
@@ -592,6 +979,59 @@ export function Orders() {
                 </TableBody>
               </Table>
             </div>
+
+            {/* SO-08 Buyback & SO-09 Solar EPC */}
+            {selectedOrder.buyback && (
+              <div className="bg-teal-50 border border-teal-200 rounded-lg p-3 space-y-1">
+                <div className="font-bold text-teal-900">
+                  Reverse Logistics Buyback Commitment (SO-08)
+                </div>
+                <div className="text-teal-800">
+                  Old Equipment: <strong>{selectedOrder.buyback.old_equipment_model}</strong> · Qty:{' '}
+                  <strong>{selectedOrder.buyback.buyback_qty}</strong> · Scrap Credit:{' '}
+                  <strong>{formatCurrency(selectedOrder.buyback.scrap_credit_amount)}</strong> · Custody:{' '}
+                  <Badge variant="info">{selectedOrder.buyback.custody_status}</Badge>
+                </div>
+              </div>
+            )}
+
+            {selectedOrder.epc_milestones && selectedOrder.epc_milestones.length > 0 && (
+              <div className="bg-orange-50 border border-orange-200 rounded-lg p-3 space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-orange-900">Solar EPC Milestones (SO-09)</span>
+                  <span className="text-[11px] font-semibold text-orange-800">
+                    {selectedOrder.cfo_epc_approved_by
+                      ? `CFO Signed: ${selectedOrder.cfo_epc_approved_by}`
+                      : 'Pending CFO Sign-off'}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {selectedOrder.epc_milestones.map((m, i) => (
+                    <div key={i} className="bg-white border border-orange-200 rounded p-2">
+                      <div className="font-bold text-orange-900">{m.percent}%</div>
+                      <div className="font-medium text-slate-800 truncate">{m.stage}</div>
+                      <div className="text-[10px] text-slate-500">{m.trigger_event}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* SO-10 CFO Override Cryptographic Audit Trail */}
+            {selectedOrder.cfo_override_hash && (
+              <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 space-y-1">
+                <div className="font-bold text-amber-900">
+                  CFO Cryptographic Credit Override Recorded (SO-10)
+                </div>
+                <div className="text-amber-800">
+                  Authorized by <strong>{selectedOrder.cfo_override_by_name}</strong>:{' '}
+                  {selectedOrder.cfo_override_reason}
+                </div>
+                <div className="font-mono text-[10px] text-amber-700 break-all">
+                  SHA-256 Signature: {selectedOrder.cfo_override_hash}
+                </div>
+              </div>
+            )}
 
             {/* Calculations Breakdown */}
             <div className="bg-slate-50 p-4 rounded-xl space-y-1.5 text-sm">
@@ -633,6 +1073,20 @@ export function Orders() {
           <Button variant="outline" onClick={() => setSelectedOrder(null)}>
             Close
           </Button>
+          {selectedOrder &&
+            (selectedOrder.status === 'on_hold' || Boolean(selectedOrder.is_on_hold)) &&
+            canCfoWriteOffClaims() && (
+              <Button
+                variant="destructive"
+                onClick={() => {
+                  setCfoError(null)
+                  setCfoModalOrder(selectedOrder)
+                }}
+              >
+                <KeyRound className="w-4 h-4 mr-1.5" />
+                CFO Override
+              </Button>
+            )}
           {selectedOrder?.status === 'pending_approval' && canApproveOrders() && (
             <Button
               variant="success"
@@ -643,7 +1097,7 @@ export function Orders() {
               Approve Order
             </Button>
           )}
-          {selectedOrder?.status === 'approved' && canGenerateInvoices() && (
+          {selectedOrder?.status === 'approved' && !selectedOrder.is_zero_value_opex && canGenerateInvoices() && (
             <Button
               variant="default"
               className="bg-indigo-600 hover:bg-indigo-700"
@@ -688,6 +1142,36 @@ export function Orders() {
           </Button>
         </DialogFooter>
       </Dialog>
+
+      {/* SO-10 / SO-09 CFO Cryptographic Override Dialog */}
+      <M4CfoOverrideDialog
+        order={cfoModalOrder}
+        isPending={cfoOverrideMutation.isPending}
+        errorMessage={cfoError}
+        onClose={() => {
+          setCfoError(null)
+          setCfoModalOrder(null)
+        }}
+        onSubmit={(orderId, reason) => cfoOverrideMutation.mutate({ orderId, reason })}
+      />
+
+      {/* SO-12 Manual SLA Hold / Release Dialog */}
+      <M4PlaceHoldDialog
+        mode={holdDialogState?.mode || null}
+        order={holdDialogState?.order || null}
+        isPending={placeHoldMutation.isPending || releaseHoldMutation.isPending}
+        errorMessage={holdError}
+        onClose={() => {
+          setHoldError(null)
+          setHoldDialogState(null)
+        }}
+        onSubmitPlace={(orderId, holdReason, holdNotes) =>
+          placeHoldMutation.mutate({ orderId, holdReason, holdNotes })
+        }
+        onSubmitRelease={(orderId, poNum, notes) =>
+          releaseHoldMutation.mutate({ orderId, poNum, notes })
+        }
+      />
 
       {/* Draft Invoice Review, Edit & Print-Preview Modal */}
       <Dialog

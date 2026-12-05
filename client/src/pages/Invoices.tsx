@@ -536,7 +536,7 @@ export function Invoices() {
               <div className="border border-slate-200 rounded-lg overflow-hidden">
                 <Table>
                   <TableHeader>
-                    <TableRow className="bg-slate-50">
+                    <TableRow>
                       <TableHead className="w-10 text-center text-[11px]">#</TableHead>
                       <TableHead className="text-[11px]">Receipt #</TableHead>
                       <TableHead className="text-[11px]">Date</TableHead>

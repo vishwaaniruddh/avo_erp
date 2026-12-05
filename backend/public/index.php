@@ -33,8 +33,10 @@ use App\Controllers\MasterController;
 use App\Controllers\OrderController;
 use App\Controllers\ProductController;
 use App\Controllers\SalesController;
+use App\Controllers\SalesOrderM4Controller;
 use App\Controllers\ScrapController;
 use App\Controllers\SiteSettingsController;
+use App\Controllers\TablePreferenceController;
 use App\Core\Middleware\AuthMiddleware;
 use App\Core\Middleware\CasbinMiddleware;
 use App\Core\Middleware\CorsMiddleware;
@@ -92,8 +94,10 @@ $authAndRbac = [AuthMiddleware::class, CasbinMiddleware::class];
 // Public Site Branding & Currency Settings (consumed on Login & App Shell)
 $router->get('/api/site-settings', [SiteSettingsController::class, 'show']);
 
-// Auth profile
+// Auth profile & per-user UI preferences
 $router->get('/api/auth/me', [AuthController::class, 'me'], [AuthMiddleware::class]);
+$router->get('/api/user/table-preferences', [TablePreferenceController::class, 'index'], [AuthMiddleware::class]);
+$router->put('/api/user/table-preferences', [TablePreferenceController::class, 'upsert'], [AuthMiddleware::class]);
 
 // Superadmin: Update Site & System Settings (Admin / Executive / L3 only)
 $router->put('/api/site-settings', [SiteSettingsController::class, 'update'], $authAndRbac);
@@ -189,6 +193,23 @@ $router->post('/api/sales/rfp-clusters', [SalesController::class, 'createCluster
 $router->put('/api/sales/rfp-clusters/{id}/outcome', [SalesController::class, 'updateClusterOutcome'], $authAndRbac);
 $router->delete('/api/sales/rfp-clusters/{id}', [SalesController::class, 'deleteCluster'], $authAndRbac);
 $router->get('/api/sales/orders/milestones', [SalesController::class, 'getOrderMilestones'], $authAndRbac);
+// Module 10: Sales Order & Credit Control Engine (M4) routes
+$router->get('/api/sales/orders/m4', [SalesOrderM4Controller::class, 'index'], $authAndRbac);
+$router->get('/api/sales/orders/m4/metadata', [SalesOrderM4Controller::class, 'metadata'], $authAndRbac);
+$router->post('/api/sales/orders/m4', [SalesOrderM4Controller::class, 'store'], $authAndRbac);
+$router->post('/api/sales/orders/m4/recurring/generate', [SalesOrderM4Controller::class, 'generateRecurring'], $authAndRbac);
+$router->get('/api/sales/orders/m4/{id}', [SalesOrderM4Controller::class, 'show'], $authAndRbac);
+$router->post('/api/sales/orders/credit-screen', [SalesOrderM4Controller::class, 'screenCredit'], $authAndRbac);
+$router->get('/api/sales/orders/sla-watchlist', [SalesOrderM4Controller::class, 'slaWatchlist'], $authAndRbac);
+$router->get('/api/sales/orders/tally-outbox', [SalesOrderM4Controller::class, 'tallyOutbox'], $authAndRbac);
+$router->post('/api/sales/orders/tally-outbox/toggle', [SalesOrderM4Controller::class, 'toggleTallyOnline'], $authAndRbac);
+$router->post('/api/sales/orders/tally-outbox/flush', [SalesOrderM4Controller::class, 'flushTallyOutbox'], $authAndRbac);
+$router->get('/api/sales/orders/opex-allocations', [SalesOrderM4Controller::class, 'opexAllocations'], $authAndRbac);
+$router->get('/api/sales/customers/{id}/state-gstins', [SalesOrderM4Controller::class, 'getStateGstins'], $authAndRbac);
+$router->post('/api/sales/customers/{id}/state-gstins', [SalesOrderM4Controller::class, 'saveStateGstin'], $authAndRbac);
+$router->post('/api/sales/orders/{id}/cfo-override', [SalesOrderM4Controller::class, 'cfoOverride'], $authAndRbac);
+$router->post('/api/sales/orders/{id}/hold', [SalesOrderM4Controller::class, 'placeHold'], $authAndRbac);
+$router->post('/api/sales/orders/{id}/release-hold', [SalesOrderM4Controller::class, 'releaseHold'], $authAndRbac);
 $router->get('/api/sales/orders/{id}/audit-package', [SalesController::class, 'getAuditPackage'], $authAndRbac);
 
 // Chinese-Wall Bidding & Silent Deduplication (RA-04, RA-05)
@@ -267,5 +288,9 @@ $router->post('/api/inventory/expenses/{id}/decide', [InventoryController::class
 $router->get('/api/inventory/audit', [InventoryController::class, 'getAuditLedger'], $authAndRbac);
 $router->get('/api/inventory/audit/reconciliation', [InventoryController::class, 'getAuditReconciliation'], $authAndRbac);
 $router->post('/api/inventory/audit/reconcile', [InventoryController::class, 'reconcileAuditVariance'], $authAndRbac);
+$router->get('/api/inventory/categories', [InventoryController::class, 'getProductCategories'], $authAndRbac);
+$router->post('/api/inventory/categories', [InventoryController::class, 'createProductCategory'], $authAndRbac);
+$router->put('/api/inventory/categories/{id}', [InventoryController::class, 'updateProductCategory'], $authAndRbac);
+$router->delete('/api/inventory/categories/{id}', [InventoryController::class, 'deleteProductCategory'], $authAndRbac);
 
 $router->dispatch($request);

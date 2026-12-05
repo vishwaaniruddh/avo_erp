@@ -14,16 +14,31 @@ class ProductController extends BaseController
     public function index(Request $request): void
     {
         $page = max(1, (int) $request->query('page', 1));
-        $limit = max(1, min(100, (int) $request->query('limit', 10)));
+        $limit = max(1, min(20, (int) $request->query('limit', 10)));
         $search = trim((string) $request->query('search', ''));
+        $filters = [
+            'category' => trim((string) $request->query('category', '')),
+            'stock_status' => trim((string) $request->query('stock_status', '')),
+            'unit' => trim((string) $request->query('unit', '')),
+            'sort' => trim((string) $request->query('sort', 'id_asc')),
+        ];
 
-        // If client specifically asks for all products (e.g. for dropdowns in order form)
+        // If client specifically asks for all products (e.g. for dropdowns or filtered export)
         if ($request->query('all') === 'true') {
-            $this->ok(ProductService::getAll(), 'Products fetched successfully');
+            $hasFilters = $search !== ''
+                || ($filters['category'] !== '' && strtoupper($filters['category']) !== 'ALL')
+                || $filters['stock_status'] !== ''
+                || ($filters['unit'] !== '' && strtoupper($filters['unit']) !== 'ALL')
+                || ($filters['sort'] !== '' && $filters['sort'] !== 'id_asc');
+
+            $rows = $hasFilters
+                ? ProductService::getFilteredAll($search, $filters)
+                : ProductService::getAll();
+            $this->ok($rows, 'Products fetched successfully');
             return;
         }
 
-        $paginated = ProductService::getPaginated($page, $limit, $search);
+        $paginated = ProductService::getPaginated($page, $limit, $search, $filters);
         $this->ok($paginated, 'Products fetched successfully');
     }
 

@@ -39,6 +39,7 @@ import {
   Settings,
   ShoppingCart,
   FileText,
+  Tags,
   X,
 } from 'lucide-react'
 import { useAuthStore } from '@/store/authStore'
@@ -177,6 +178,7 @@ export function Sidebar({
     { name: 'Freight & Rate Audit', path: '/inventory/freight', icon: Receipt },
     { name: 'Transit Loss & CFO Gate', path: '/inventory/claims', icon: ShieldAlert },
     { name: 'Product Catalog', path: '/inventory/catalog', icon: ClipboardList },
+    { name: 'Product Categories', path: '/inventory/categories', icon: Tags },
     { name: 'Stock Audit Engine', path: '/inventory/audit', icon: History },
   ]
 

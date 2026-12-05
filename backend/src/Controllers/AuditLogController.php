@@ -10,7 +10,7 @@ class AuditLogController extends BaseController
     public function index(Request $request): void
     {
         $page = max(1, (int) $request->query('page', 1));
-        $limit = max(1, min(100, (int) $request->query('limit', 15)));
+        $limit = max(1, min(20, (int) $request->query('limit', 15)));
         $entityType = trim((string) $request->query('entity_type', ''));
         $search = trim((string) $request->query('search', ''));
 

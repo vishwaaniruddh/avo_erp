@@ -218,8 +218,10 @@ class Database
 CREATE TABLE IF NOT EXISTS users (
     id {$pk},
     name VARCHAR(100) NOT NULL,
+    username VARCHAR(80) DEFAULT NULL,
     email VARCHAR(150) NOT NULL UNIQUE,
     password_hash VARCHAR(255) NOT NULL,
+    temp_password VARCHAR(100) DEFAULT NULL,
     role VARCHAR(50) NOT NULL DEFAULT 'sales_rep',
     role_type VARCHAR(50) NOT NULL DEFAULT 'Sales',
     scope VARCHAR(20) NOT NULL DEFAULT 'own',
@@ -229,6 +231,12 @@ CREATE TABLE IF NOT EXISTS users (
     branch VARCHAR(100) DEFAULT 'HQ Hub',
     department VARCHAR(100) DEFAULT 'Commercial Sales',
     reporting_manager_id INT DEFAULT NULL,
+    phone VARCHAR(30) DEFAULT NULL,
+    emp_code VARCHAR(30) DEFAULT NULL,
+    legacy_login_id INT DEFAULT NULL,
+    legacy_engg_id INT DEFAULT NULL,
+    legacy_designation VARCHAR(20) DEFAULT NULL,
+    is_active TINYINT(1) NOT NULL DEFAULT 1,
     avatar VARCHAR(255) DEFAULT NULL,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
@@ -918,6 +926,16 @@ CREATE TABLE IF NOT EXISTS warehouse_expenses (
     updated_at {$timeUpdated}
 );
 
+CREATE TABLE IF NOT EXISTS product_categories (
+    id {$pk},
+    name VARCHAR(100) NOT NULL UNIQUE,
+    code VARCHAR(30) NULL,
+    description VARCHAR(255) NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'active',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at {$timeUpdated}
+);
+
 CREATE TABLE IF NOT EXISTS site_settings (
     id {$pk},
     site_title VARCHAR(150) NOT NULL DEFAULT 'AVO ERP',
@@ -976,6 +994,88 @@ CREATE TABLE IF NOT EXISTS inventory_stock_movements (
     backfill_key VARCHAR(120) NULL UNIQUE,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE TABLE IF NOT EXISTS user_table_preferences (
+    id {$pk},
+    user_id INT NOT NULL,
+    table_key VARCHAR(160) NOT NULL,
+    hidden_columns TEXT NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at {$timeUpdated},
+    UNIQUE (user_id, table_key)
+);
+
+CREATE TABLE IF NOT EXISTS customer_state_gstins (
+    id {$pk},
+    customer_id INT NOT NULL,
+    state_code VARCHAR(10) NOT NULL,
+    state_name VARCHAR(120) NOT NULL,
+    gstin VARCHAR(20) NOT NULL,
+    is_default TINYINT(1) NOT NULL DEFAULT 0,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at {$timeUpdated},
+    UNIQUE (customer_id, state_code)
+);
+
+CREATE TABLE IF NOT EXISTS so_buyback_commitments (
+    id {$pk},
+    order_id INT NOT NULL UNIQUE,
+    old_equipment_model VARCHAR(150) NOT NULL,
+    buyback_qty INT NOT NULL DEFAULT 1,
+    scrap_credit_amount DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+    custody_status VARCHAR(40) NOT NULL DEFAULT 'Pending_Pickup',
+    pickup_notes TEXT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at {$timeUpdated}
+);
+
+CREATE TABLE IF NOT EXISTS so_hold_periods (
+    id {$pk},
+    order_id INT NOT NULL,
+    hold_reason VARCHAR(60) NOT NULL,
+    hold_notes TEXT NULL,
+    started_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    released_at DATETIME NULL,
+    released_by_id INT NULL,
+    released_by_name VARCHAR(100) NULL,
+    created_by_id INT NULL,
+    created_by_name VARCHAR(100) NULL
+);
+
+CREATE TABLE IF NOT EXISTS so_tally_sync_queue (
+    id {$pk},
+    order_id INT NOT NULL,
+    order_number VARCHAR(50) NOT NULL,
+    voucher_type VARCHAR(60) NOT NULL DEFAULT 'Sales_Voucher',
+    xml_payload LONGTEXT NOT NULL,
+    sync_status VARCHAR(30) NOT NULL DEFAULT 'queued',
+    retry_count INT NOT NULL DEFAULT 0,
+    next_retry_at DATETIME NULL,
+    last_error TEXT NULL,
+    tally_voucher_ref VARCHAR(80) NULL,
+    synced_at DATETIME NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at {$timeUpdated}
+);
+
+CREATE TABLE IF NOT EXISTS so_asset_allocations (
+    id {$pk},
+    order_id INT NOT NULL,
+    order_number VARCHAR(50) NOT NULL,
+    customer_id INT NOT NULL,
+    customer_name VARCHAR(150) NOT NULL,
+    supply_type VARCHAR(40) NOT NULL,
+    product_id INT NOT NULL,
+    product_name VARCHAR(150) NOT NULL,
+    sku VARCHAR(50) NOT NULL,
+    quantity INT NOT NULL,
+    unit_cost_value DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+    accounting_treatment VARCHAR(80) NOT NULL,
+    target_site_code VARCHAR(80) NULL,
+    target_site_name VARCHAR(150) NULL,
+    allocation_status VARCHAR(40) NOT NULL DEFAULT 'Active',
+    allocated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
 SQL;
 
         // Split by statement and execute safely
@@ -987,6 +1087,8 @@ SQL;
         }
 
         self::ensureGeoMasterColumnsAndIndexes($pdo, $driver);
+        self::ensureSalesOrderM4ColumnsAndIndexes($pdo, $driver);
+        self::ensureIdentityExtensionColumnsAndIndexes($pdo, $driver);
     }
 
     private static function getTableColumns(PDO $pdo, string $driver, string $table): array
@@ -1085,5 +1187,82 @@ SQL;
         self::ensureColumn($pdo, $driver, 'invoices', 'last_payment_reference', 'VARCHAR(100) NULL');
         self::ensureIndex($pdo, $driver, 'invoice_payments', 'idx_ip_invoice_id', 'invoice_id');
         self::ensureIndex($pdo, $driver, 'invoice_payments', 'idx_ip_customer_id', 'customer_id');
+        self::ensureIndex($pdo, $driver, 'product_categories', 'idx_pc_status', 'status');
+    }
+
+    public static function ensureSalesOrderM4ColumnsAndIndexes(PDO $pdo, string $driver): void
+    {
+        self::ensureColumn($pdo, $driver, 'site_settings', 'tally_online', 'TINYINT(1) NOT NULL DEFAULT 1');
+
+        self::ensureColumn($pdo, $driver, 'orders', 'supply_type', "VARCHAR(40) NOT NULL DEFAULT 'New_Equipment'");
+        self::ensureColumn($pdo, $driver, 'orders', 'is_zero_value_opex', 'TINYINT(1) NOT NULL DEFAULT 0');
+        self::ensureColumn($pdo, $driver, 'orders', 'source_quotation_id', 'INT NULL');
+        self::ensureColumn($pdo, $driver, 'orders', 'source_quotation_number', 'VARCHAR(50) NULL');
+        self::ensureColumn($pdo, $driver, 'orders', 'place_of_supply_state_id', 'INT NULL');
+        self::ensureColumn($pdo, $driver, 'orders', 'place_of_supply_state', 'VARCHAR(120) NULL');
+        self::ensureColumn($pdo, $driver, 'orders', 'place_of_supply_code', 'VARCHAR(10) NULL');
+        self::ensureColumn($pdo, $driver, 'orders', 'buyer_gstin', 'VARCHAR(20) NULL');
+        self::ensureColumn($pdo, $driver, 'orders', 'consignee_name', 'VARCHAR(150) NULL');
+        self::ensureColumn($pdo, $driver, 'orders', 'consignee_address', 'TEXT NULL');
+        self::ensureColumn($pdo, $driver, 'orders', 'consignee_city', 'VARCHAR(100) NULL');
+        self::ensureColumn($pdo, $driver, 'orders', 'consignee_state', 'VARCHAR(100) NULL');
+        self::ensureColumn($pdo, $driver, 'orders', 'consignee_pincode', 'VARCHAR(15) NULL');
+        self::ensureColumn($pdo, $driver, 'orders', 'consignee_contact', 'VARCHAR(100) NULL');
+        self::ensureColumn($pdo, $driver, 'orders', 'consignee_phone', 'VARCHAR(30) NULL');
+        self::ensureColumn($pdo, $driver, 'orders', 'payment_terms', 'VARCHAR(100) NULL');
+        self::ensureColumn($pdo, $driver, 'orders', 'customer_po_number', 'VARCHAR(100) NULL');
+        self::ensureColumn($pdo, $driver, 'orders', 'customer_po_date', 'VARCHAR(30) NULL');
+        self::ensureColumn($pdo, $driver, 'orders', 'customer_po_file_name', 'VARCHAR(255) NULL');
+        self::ensureColumn($pdo, $driver, 'orders', 'customer_po_file_data', 'LONGTEXT NULL');
+        self::ensureColumn($pdo, $driver, 'orders', 'po_verified', 'TINYINT(1) NOT NULL DEFAULT 0');
+        self::ensureColumn($pdo, $driver, 'orders', 'delivery_mode', "VARCHAR(40) NOT NULL DEFAULT 'Site_Delivery'");
+        self::ensureColumn($pdo, $driver, 'orders', 'installation_scope', "VARCHAR(40) NOT NULL DEFAULT 'AVO_Scope'");
+        self::ensureColumn($pdo, $driver, 'orders', 'has_buyback', 'TINYINT(1) NOT NULL DEFAULT 0');
+        self::ensureColumn($pdo, $driver, 'orders', 'is_solar_epc', 'TINYINT(1) NOT NULL DEFAULT 0');
+        self::ensureColumn($pdo, $driver, 'orders', 'epc_milestones_json', 'LONGTEXT NULL');
+        self::ensureColumn($pdo, $driver, 'orders', 'cfo_epc_approved_by', 'VARCHAR(100) NULL');
+        self::ensureColumn($pdo, $driver, 'orders', 'cfo_epc_approved_at', 'DATETIME NULL');
+        self::ensureColumn($pdo, $driver, 'orders', 'credit_check_status', "VARCHAR(40) NOT NULL DEFAULT 'Cleared'");
+        self::ensureColumn($pdo, $driver, 'orders', 'credit_limit_snapshot', 'DECIMAL(14, 2) NOT NULL DEFAULT 0.00');
+        self::ensureColumn($pdo, $driver, 'orders', 'outstanding_snapshot', 'DECIMAL(14, 2) NOT NULL DEFAULT 0.00');
+        self::ensureColumn($pdo, $driver, 'orders', 'overdue_amount_snapshot', 'DECIMAL(14, 2) NOT NULL DEFAULT 0.00');
+        self::ensureColumn($pdo, $driver, 'orders', 'projected_exposure', 'DECIMAL(14, 2) NOT NULL DEFAULT 0.00');
+        self::ensureColumn($pdo, $driver, 'orders', 'cfo_override_by_id', 'INT NULL');
+        self::ensureColumn($pdo, $driver, 'orders', 'cfo_override_by_name', 'VARCHAR(100) NULL');
+        self::ensureColumn($pdo, $driver, 'orders', 'cfo_override_reason', 'TEXT NULL');
+        self::ensureColumn($pdo, $driver, 'orders', 'cfo_override_hash', 'VARCHAR(64) NULL');
+        self::ensureColumn($pdo, $driver, 'orders', 'cfo_override_at', 'DATETIME NULL');
+        self::ensureColumn($pdo, $driver, 'orders', 'is_on_hold', 'TINYINT(1) NOT NULL DEFAULT 0');
+        self::ensureColumn($pdo, $driver, 'orders', 'hold_reason', 'VARCHAR(60) NULL');
+        self::ensureColumn($pdo, $driver, 'orders', 'hold_started_at', 'DATETIME NULL');
+        self::ensureColumn($pdo, $driver, 'orders', 'total_hold_days', 'INT NOT NULL DEFAULT 0');
+        self::ensureColumn($pdo, $driver, 'orders', 'tally_sync_status', "VARCHAR(30) NOT NULL DEFAULT 'pending'");
+        self::ensureColumn($pdo, $driver, 'orders', 'released_for_dispatch', 'TINYINT(1) NOT NULL DEFAULT 0');
+        self::ensureColumn($pdo, $driver, 'orders', 'released_at', 'DATETIME NULL');
+        self::ensureColumn($pdo, $driver, 'orders', 'recurring_source_ref', 'VARCHAR(80) NULL');
+
+        self::ensureColumn($pdo, $driver, 'order_items', 'target_site_code', 'VARCHAR(80) NULL');
+        self::ensureColumn($pdo, $driver, 'order_items', 'target_site_name', 'VARCHAR(150) NULL');
+
+        self::ensureIndex($pdo, $driver, 'orders', 'idx_orders_m4_supply_hold', 'supply_type, is_on_hold');
+        self::ensureIndex($pdo, $driver, 'so_hold_periods', 'idx_shp_order_id', 'order_id');
+        self::ensureIndex($pdo, $driver, 'so_tally_sync_queue', 'idx_stsq_status_order', 'sync_status, order_id');
+        self::ensureIndex($pdo, $driver, 'so_asset_allocations', 'idx_saa_order_customer', 'order_id, customer_id');
+    }
+
+    public static function ensureIdentityExtensionColumnsAndIndexes(PDO $pdo, string $driver): void
+    {
+        self::ensureColumn($pdo, $driver, 'users', 'username', 'VARCHAR(80) NULL');
+        self::ensureColumn($pdo, $driver, 'users', 'temp_password', 'VARCHAR(100) NULL');
+        self::ensureColumn($pdo, $driver, 'users', 'phone', 'VARCHAR(30) NULL');
+        self::ensureColumn($pdo, $driver, 'users', 'emp_code', 'VARCHAR(30) NULL');
+        self::ensureColumn($pdo, $driver, 'users', 'legacy_login_id', 'INT NULL');
+        self::ensureColumn($pdo, $driver, 'users', 'legacy_engg_id', 'INT NULL');
+        self::ensureColumn($pdo, $driver, 'users', 'legacy_designation', 'VARCHAR(20) NULL');
+        self::ensureColumn($pdo, $driver, 'users', 'is_active', 'TINYINT(1) NOT NULL DEFAULT 1');
+
+        self::ensureIndex($pdo, $driver, 'users', 'idx_users_username', 'username');
+        self::ensureIndex($pdo, $driver, 'users', 'idx_users_legacy_login', 'legacy_login_id');
+        self::ensureIndex($pdo, $driver, 'users', 'idx_users_legacy_engg', 'legacy_engg_id');
     }
 }

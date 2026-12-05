@@ -208,10 +208,23 @@ class IdentityService
         ],
     ];
 
-    public static function getAllUsers(): array
+    public static function getAllUsers(?array $actor = null): array
     {
         $pdo = Database::getConnection();
-        $stmt = $pdo->query("SELECT id, name, email, role, role_type, scope, level, designation, region, branch, department, reporting_manager_id, created_at FROM users ORDER BY id ASC");
+        $canViewTempPassword = $actor !== null && (
+            in_array((string) ($actor['role_type'] ?? ''), ['Executive', 'Admin'], true)
+            || (string) ($actor['level'] ?? '') === 'L3'
+            || (string) ($actor['role'] ?? '') === 'admin'
+        );
+
+        $stmt = $pdo->query(
+            "SELECT id, name, username, email, temp_password, phone, emp_code,
+                    legacy_login_id, legacy_engg_id, legacy_designation, is_active,
+                    role, role_type, scope, level, designation, region, branch, department,
+                    reporting_manager_id, created_at
+             FROM users
+             ORDER BY id ASC"
+        );
         $users = $stmt->fetchAll();
 
         // Attach reporting manager names
@@ -223,6 +236,9 @@ class IdentityService
         foreach ($users as &$u) {
             $mgrId = $u['reporting_manager_id'];
             $u['reporting_manager_name'] = $mgrId && isset($userMap[$mgrId]) ? $userMap[$mgrId] : null;
+            if (!$canViewTempPassword) {
+                $u['temp_password'] = null;
+            }
         }
 
         return $users;
@@ -251,10 +267,14 @@ class IdentityService
         $level = $data['level'] ?? 'L1';
         $legacyRole = self::deriveLegacyRole($roleType);
 
+        $plainPassword = !empty($data['password']) ? (string) $data['password'] : 'avo123';
+
         $insertData = [
             'name' => trim($data['name']),
+            'username' => !empty($data['username']) ? trim((string) $data['username']) : null,
             'email' => trim($data['email']),
-            'password_hash' => password_hash($data['password'] ?? 'avo123', PASSWORD_BCRYPT),
+            'password_hash' => password_hash($plainPassword, PASSWORD_BCRYPT),
+            'temp_password' => $plainPassword,
             'role' => $legacyRole,
             'role_type' => $roleType,
             'scope' => $scope,
@@ -263,11 +283,16 @@ class IdentityService
             'region' => $data['region'] ?? 'North',
             'branch' => $data['branch'] ?? 'HQ Hub',
             'department' => $data['department'] ?? 'Operations',
+            'phone' => !empty($data['phone']) ? trim((string) $data['phone']) : null,
+            'emp_code' => !empty($data['emp_code']) ? trim((string) $data['emp_code']) : null,
+            'is_active' => isset($data['is_active']) ? (int) (bool) $data['is_active'] : 1,
             'reporting_manager_id' => !empty($data['reporting_manager_id']) ? (int) $data['reporting_manager_id'] : null,
         ];
 
         $id = User::insert($insertData);
 
+        $auditNew = $insertData;
+        unset($auditNew['password_hash'], $auditNew['temp_password']);
         AuditLog::log(
             $actor['id'],
             $actor['name'],
@@ -276,10 +301,12 @@ class IdentityService
             'User',
             (string) $id,
             null,
-            $insertData
+            $auditNew
         );
 
-        return User::find($id);
+        $saved = User::find($id);
+        unset($saved['password_hash']);
+        return $saved;
     }
 
     public static function updateUser(int $id, array $data, array $actor): array
@@ -289,7 +316,21 @@ class IdentityService
             throw new InvalidArgumentException("User not found");
         }
 
-        $fields = ['name', 'role_type', 'scope', 'level', 'designation', 'region', 'branch', 'department', 'reporting_manager_id'];
+        $fields = [
+            'name',
+            'username',
+            'role_type',
+            'scope',
+            'level',
+            'designation',
+            'region',
+            'branch',
+            'department',
+            'phone',
+            'emp_code',
+            'is_active',
+            'reporting_manager_id',
+        ];
         $updateData = [];
 
         foreach ($fields as $field) {
@@ -303,10 +344,18 @@ class IdentityService
         }
 
         if (!empty($data['password'])) {
-            $updateData['password_hash'] = password_hash($data['password'], PASSWORD_BCRYPT);
+            $newPlain = (string) $data['password'];
+            $updateData['password_hash'] = password_hash($newPlain, PASSWORD_BCRYPT);
+            $updateData['temp_password'] = $newPlain;
+        } elseif (!empty($data['clear_temp_password'])) {
+            $updateData['temp_password'] = null;
         }
 
         User::update($id, $updateData);
+
+        $auditOld = $existing;
+        $auditNew = $updateData;
+        unset($auditOld['password_hash'], $auditOld['temp_password'], $auditNew['password_hash'], $auditNew['temp_password']);
 
         AuditLog::log(
             $actor['id'],
@@ -315,11 +364,13 @@ class IdentityService
             'UPDATE_USER_PERMISSIONS',
             'User',
             (string) $id,
-            $existing,
-            $updateData
+            $auditOld,
+            $auditNew
         );
 
-        return User::find($id);
+        $saved = User::find($id);
+        unset($saved['password_hash']);
+        return $saved;
     }
 
     public static function deleteUser(int $id, array $actor): bool
@@ -334,8 +385,11 @@ class IdentityService
             throw new InvalidArgumentException("You cannot delete your own active account.");
         }
 
-        // Prevent deleting the root administrator (id: 1)
-        if ($id === 1) {
+        // Prevent deleting the primary root administrator account
+        $isRootAdmin = ($id === 1 && empty($existing['legacy_login_id']))
+            || strtolower((string) ($existing['username'] ?? '')) === 'masteradmin'
+            || strtolower((string) ($existing['email'] ?? '')) === 'admin@avoerp.com';
+        if ($isRootAdmin) {
             throw new InvalidArgumentException("The primary enterprise administrator account cannot be deleted.");
         }
 

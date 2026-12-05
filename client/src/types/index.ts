@@ -18,7 +18,9 @@ export type LevelType = 'L1' | 'L2' | 'L3'
 export interface User {
   id: number
   name: string
+  username?: string | null
   email: string
+  temp_password?: string | null
   role: UserRole
   role_type: RoleType
   scope: ScopeType
@@ -27,6 +29,12 @@ export interface User {
   region?: string
   branch?: string
   department?: string
+  phone?: string | null
+  emp_code?: string | null
+  legacy_login_id?: number | null
+  legacy_engg_id?: number | null
+  legacy_designation?: string | null
+  is_active?: number | boolean
   reporting_manager_id?: number | null
   reporting_manager_name?: string | null
   avatar?: string
@@ -169,9 +177,134 @@ export interface OrderItem {
   tax_rate: number
   tax_amount: number
   line_total: number
+  target_site_code?: string | null
+  target_site_name?: string | null
 }
 
-export type OrderStatus = 'draft' | 'pending_approval' | 'approved' | 'rejected' | 'invoiced'
+export type OrderStatus = 'draft' | 'pending_approval' | 'approved' | 'on_hold' | 'rejected' | 'invoiced'
+
+export type SupplyType =
+  | 'New_Equipment'
+  | 'Rental_Opex'
+  | 'Standby_Buffer'
+  | 'Branch_Transfer'
+  | 'Recurring_AMC'
+  | 'Solar_EPC'
+
+export interface SlaMetrics {
+  gross_age_days: number
+  hold_days: number
+  active_hold_days: number
+  net_operating_aging_days: number
+  sla_watchlist: boolean
+}
+
+export interface EpcMilestone {
+  stage: string
+  percent: number
+  trigger_event: string
+}
+
+export interface SoBuybackCommitment {
+  id: number
+  order_id: number
+  old_equipment_model: string
+  buyback_qty: number
+  scrap_credit_amount: number
+  custody_status: string
+  pickup_notes?: string | null
+}
+
+export interface SoHoldPeriod {
+  id: number
+  order_id: number
+  hold_reason: string
+  hold_notes?: string | null
+  started_at: string
+  released_at?: string | null
+  released_by_name?: string | null
+  created_by_name?: string | null
+}
+
+export interface SoTallySyncQueueItem {
+  id: number
+  order_id: number
+  order_number: string
+  customer_name?: string
+  supply_type?: string
+  grand_total?: number
+  buyer_gstin?: string
+  voucher_type: string
+  xml_payload: string
+  sync_status: 'queued' | 'retrying' | 'synced' | 'failed'
+  retry_count: number
+  next_retry_at?: string | null
+  last_error?: string | null
+  tally_voucher_ref?: string | null
+  synced_at?: string | null
+  created_at: string
+}
+
+export interface SoAssetAllocation {
+  id: number
+  order_id: number
+  order_number: string
+  customer_id: number
+  customer_name: string
+  supply_type: string
+  product_id: number
+  product_name: string
+  sku: string
+  quantity: number
+  unit_cost_value: number
+  accounting_treatment: string
+  target_site_code?: string | null
+  target_site_name?: string | null
+  allocation_status: string
+  order_status?: string
+  commercial_invoice_value?: number
+  allocated_at: string
+}
+
+export interface CustomerStateGstin {
+  id: number
+  customer_id: number
+  state_code: string
+  state_name: string
+  gstin: string
+  is_default: number
+  updated_at?: string
+}
+
+export interface CreditScreeningResult {
+  customer_id: number
+  customer_name: string
+  customer_company?: string
+  supply_type: SupplyType | string
+  is_zero_value_opex: boolean
+  credit_limit: number
+  current_outstanding: number
+  overdue_amount: number
+  overdue_invoice_count: number
+  overdue_invoices: {
+    id: number
+    invoice_number: string
+    due_date: string
+    balance_due: number
+    days_overdue: number
+  }[]
+  order_amount: number
+  projected_exposure: number
+  excess_amount: number
+  utilization_pct: number
+  has_overdue: boolean
+  breaches_limit: boolean
+  screening_result: 'Cleared' | 'Bypassed_Opex' | 'On_Hold_Credit' | 'On_Hold_Overdue' | 'On_Hold_EPC'
+  credit_check_status: string
+  hold_reason?: string | null
+  blocking_reason?: string | null
+  requires_cfo_override: boolean
+}
 
 export interface Order {
   id: number
@@ -192,6 +325,56 @@ export interface Order {
   created_at: string
   updated_at: string
   items?: OrderItem[]
+  supply_type?: SupplyType | string
+  is_zero_value_opex?: number | boolean
+  source_quotation_id?: number | null
+  source_quotation_number?: string | null
+  place_of_supply_state_id?: number | null
+  place_of_supply_state?: string | null
+  place_of_supply_code?: string | null
+  buyer_gstin?: string | null
+  consignee_name?: string | null
+  consignee_address?: string | null
+  consignee_city?: string | null
+  consignee_state?: string | null
+  consignee_pincode?: string | null
+  consignee_contact?: string | null
+  consignee_phone?: string | null
+  payment_terms?: string | null
+  customer_po_number?: string | null
+  customer_po_date?: string | null
+  customer_po_file_name?: string | null
+  po_verified?: number | boolean
+  delivery_mode?: string | null
+  installation_scope?: string | null
+  has_buyback?: number | boolean
+  is_solar_epc?: number | boolean
+  epc_milestones?: EpcMilestone[]
+  cfo_epc_approved_by?: string | null
+  cfo_epc_approved_at?: string | null
+  credit_check_status?: string | null
+  credit_limit_snapshot?: number
+  outstanding_snapshot?: number
+  overdue_amount_snapshot?: number
+  projected_exposure?: number
+  cfo_override_by_name?: string | null
+  cfo_override_reason?: string | null
+  cfo_override_hash?: string | null
+  cfo_override_at?: string | null
+  is_on_hold?: number | boolean
+  hold_reason?: string | null
+  hold_started_at?: string | null
+  total_hold_days?: number
+  tally_sync_status?: string | null
+  released_for_dispatch?: number | boolean
+  released_at?: string | null
+  recurring_source_ref?: string | null
+  sla?: SlaMetrics
+  buyback?: SoBuybackCommitment | null
+  hold_periods?: SoHoldPeriod[]
+  tally_queue?: SoTallySyncQueueItem[]
+  asset_allocations?: SoAssetAllocation[]
+  live_credit_screening?: CreditScreeningResult
 }
 
 export interface InvoicePayment {
@@ -1016,6 +1199,17 @@ export interface InventoryReconciliationRow {
   is_reconciled: boolean
   movement_count: number
   last_movement_at?: string | null
+}
+
+export interface ProductCategory {
+  id: number
+  name: string
+  code?: string | null
+  description?: string | null
+  status: 'active' | 'inactive'
+  product_count?: number
+  created_at?: string
+  updated_at?: string
 }
 
 export interface ProductAuditTimeline {

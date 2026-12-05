@@ -1933,4 +1933,191 @@ class InventoryService
     {
         return implode(',', array_fill(0, count($items), '?'));
     }
+
+    // =========================================================================
+    // 10. PRODUCT CATEGORY MASTER
+    // =========================================================================
+
+    public function ensureProductCategoriesSeeded(): void
+    {
+        $cnt = (int)$this->pdo->query("SELECT COUNT(*) FROM product_categories")->fetchColumn();
+        if ($cnt > 0) {
+            return;
+        }
+
+        $defaults = [
+            ['name' => 'Servers & Hardware', 'code' => 'SRV', 'description' => 'Rack servers, storage nodes & enterprise compute hardware'],
+            ['name' => 'Power & Infrastructure', 'code' => 'PWR', 'description' => 'Online UPS systems, power conditioning & racks'],
+            ['name' => 'Networking', 'code' => 'NET', 'description' => 'Switches, routers, firewalls & structured cabling'],
+            ['name' => 'Industrial Components', 'code' => 'IND', 'description' => 'Industrial IoT gateways, sensors & controllers'],
+            ['name' => 'Software & Cloud', 'code' => 'SW', 'description' => 'Enterprise ERP licenses, monitoring & cloud subscriptions'],
+            ['name' => 'Battery Bank', 'code' => 'BAT', 'description' => 'SMF/VRLA & Lithium battery banks for UPS backup'],
+            ['name' => 'Spares & Consumables', 'code' => 'SPR', 'description' => 'Field replacement PCBs, IGBTs, fans & consumables'],
+        ];
+
+        // Also include any distinct category already present in products table
+        try {
+            $existing = $this->pdo->query("SELECT DISTINCT category FROM products WHERE category IS NOT NULL AND TRIM(category) != '' ORDER BY category ASC")->fetchAll(PDO::FETCH_COLUMN);
+            $knownNames = array_map(fn($d) => strtolower($d['name']), $defaults);
+            foreach ($existing as $catName) {
+                $trimmed = trim((string)$catName);
+                if ($trimmed !== '' && !in_array(strtolower($trimmed), $knownNames, true)) {
+                    $defaults[] = [
+                        'name' => $trimmed,
+                        'code' => strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', $trimmed), 0, 4) ?: 'CAT'),
+                        'description' => 'Imported from existing product catalog',
+                    ];
+                    $knownNames[] = strtolower($trimmed);
+                }
+            }
+        } catch (\Throwable $t) {
+            // Safe fallback
+        }
+
+        $ins = $this->pdo->prepare("INSERT INTO product_categories (name, code, description, status) VALUES (?, ?, ?, 'active')");
+        foreach ($defaults as $d) {
+            try {
+                $ins->execute([$d['name'], $d['code'], $d['description']]);
+            } catch (\Throwable $t) {
+                // Ignore duplicate name if raced
+            }
+        }
+    }
+
+    public function getProductCategories(array $filters = []): array
+    {
+        $this->ensureProductCategoriesSeeded();
+
+        $where = '1=1';
+        $params = [];
+        if (!empty($filters['status']) && $filters['status'] !== 'ALL') {
+            $where .= ' AND c.status = ?';
+            $params[] = trim((string)$filters['status']);
+        }
+        if (!empty($filters['search'])) {
+            $term = '%' . trim((string)$filters['search']) . '%';
+            $where .= ' AND (c.name LIKE ? OR c.code LIKE ? OR c.description LIKE ?)';
+            array_push($params, $term, $term, $term);
+        }
+
+        $stmt = $this->pdo->prepare("
+            SELECT c.*,
+                   (SELECT COUNT(*) FROM products p WHERE p.category = c.name) AS product_count
+            FROM product_categories c
+            WHERE {$where}
+            ORDER BY c.name ASC
+        ");
+        $stmt->execute($params);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function createProductCategory(array $data, array $user): array
+    {
+        $this->ensureProductCategoriesSeeded();
+        $name = trim((string)($data['name'] ?? ''));
+        if ($name === '') {
+            throw new InvalidArgumentException('Category name is required.');
+        }
+
+        $dup = $this->pdo->prepare("SELECT COUNT(*) FROM product_categories WHERE LOWER(name) = LOWER(?)");
+        $dup->execute([$name]);
+        if ((int)$dup->fetchColumn() > 0) {
+            throw new InvalidArgumentException("Category '{$name}' already exists.");
+        }
+
+        $code = strtoupper(trim((string)($data['code'] ?? '')));
+        if ($code === '') {
+            $code = strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', $name), 0, 6) ?: 'CAT');
+        }
+        $description = trim((string)($data['description'] ?? '')) ?: null;
+        $status = (isset($data['status']) && $data['status'] === 'inactive') ? 'inactive' : 'active';
+
+        $stmt = $this->pdo->prepare("
+            INSERT INTO product_categories (name, code, description, status)
+            VALUES (?, ?, ?, ?)
+        ");
+        $stmt->execute([$name, $code, $description, $status]);
+        $id = (int)$this->pdo->lastInsertId();
+
+        AuditLog::log((int)($user['id'] ?? 1), (string)($user['name'] ?? 'Admin'), (string)($user['role'] ?? 'admin'), 'CREATE_PRODUCT_CATEGORY', 'ProductCategory', (string)$id, null, ['name' => $name, 'code' => $code]);
+
+        $res = $this->pdo->prepare("SELECT c.*, (SELECT COUNT(*) FROM products p WHERE p.category = c.name) AS product_count FROM product_categories c WHERE c.id = ?");
+        $res->execute([$id]);
+        return $res->fetch(PDO::FETCH_ASSOC) ?: [];
+    }
+
+    public function updateProductCategory(int $id, array $data, array $user): array
+    {
+        $stmt = $this->pdo->prepare("SELECT * FROM product_categories WHERE id = ? LIMIT 1");
+        $stmt->execute([$id]);
+        $existing = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$existing) {
+            throw new InvalidArgumentException("Product category #{$id} not found.");
+        }
+
+        $name = trim((string)($data['name'] ?? $existing['name']));
+        if ($name === '') {
+            throw new InvalidArgumentException('Category name cannot be empty.');
+        }
+
+        $dup = $this->pdo->prepare("SELECT COUNT(*) FROM product_categories WHERE LOWER(name) = LOWER(?) AND id != ?");
+        $dup->execute([$name, $id]);
+        if ((int)$dup->fetchColumn() > 0) {
+            throw new InvalidArgumentException("Another category named '{$name}' already exists.");
+        }
+
+        $code = array_key_exists('code', $data)
+            ? strtoupper(trim((string)$data['code']))
+            : (string)$existing['code'];
+        $description = array_key_exists('description', $data)
+            ? (trim((string)$data['description']) ?: null)
+            : $existing['description'];
+        $status = isset($data['status']) && in_array($data['status'], ['active', 'inactive'], true)
+            ? $data['status']
+            : (string)$existing['status'];
+
+        $this->pdo->beginTransaction();
+        try {
+            $upd = $this->pdo->prepare("UPDATE product_categories SET name = ?, code = ?, description = ?, status = ? WHERE id = ?");
+            $upd->execute([$name, $code ?: null, $description, $status, $id]);
+
+            if ($name !== (string)$existing['name']) {
+                $this->pdo->prepare("UPDATE products SET category = ?, updated_at = ? WHERE category = ?")
+                    ->execute([$name, date('Y-m-d H:i:s'), (string)$existing['name']]);
+                \App\Core\Cache\CacheManager::delete('products:all');
+            }
+            $this->pdo->commit();
+        } catch (\Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+
+        AuditLog::log((int)($user['id'] ?? 1), (string)($user['name'] ?? 'Admin'), (string)($user['role'] ?? 'admin'), 'UPDATE_PRODUCT_CATEGORY', 'ProductCategory', (string)$id, $existing, ['name' => $name, 'code' => $code, 'status' => $status]);
+
+        $res = $this->pdo->prepare("SELECT c.*, (SELECT COUNT(*) FROM products p WHERE p.category = c.name) AS product_count FROM product_categories c WHERE c.id = ?");
+        $res->execute([$id]);
+        return $res->fetch(PDO::FETCH_ASSOC) ?: [];
+    }
+
+    public function deleteProductCategory(int $id, array $user): void
+    {
+        $stmt = $this->pdo->prepare("SELECT * FROM product_categories WHERE id = ? LIMIT 1");
+        $stmt->execute([$id]);
+        $existing = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$existing) {
+            throw new InvalidArgumentException("Product category #{$id} not found.");
+        }
+
+        $cntStmt = $this->pdo->prepare("SELECT COUNT(*) FROM products WHERE category = ?");
+        $cntStmt->execute([$existing['name']]);
+        $inUse = (int)$cntStmt->fetchColumn();
+        if ($inUse > 0) {
+            throw new InvalidArgumentException("Cannot delete '{$existing['name']}' because {$inUse} product(s) use it. Set status to Inactive instead.");
+        }
+
+        $this->pdo->prepare("DELETE FROM product_categories WHERE id = ?")->execute([$id]);
+        AuditLog::log((int)($user['id'] ?? 1), (string)($user['name'] ?? 'Admin'), (string)($user['role'] ?? 'admin'), 'DELETE_PRODUCT_CATEGORY', 'ProductCategory', (string)$id, $existing, null);
+    }
 }

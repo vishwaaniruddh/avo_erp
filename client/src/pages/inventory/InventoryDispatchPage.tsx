@@ -22,6 +22,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { PaginationControls } from '@/components/ui/pagination'
+import { useClientPagination } from '@/hooks/useClientPagination'
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import type {
   CityMaster,
@@ -91,6 +93,7 @@ export function InventoryDispatchPage() {
     queryKey: ['inventory-dispatches', statusFilter, search],
     queryFn: () => inventoryApi.getDispatches({ status: statusFilter, search: search || undefined }),
   })
+  const dispatchPagination = useClientPagination(dispatches, 20)
   const { data: warehouses = [] } = useQuery<WarehouseHub[]>({
     queryKey: ['inventory-warehouses'],
     queryFn: inventoryApi.getWarehouses,
@@ -356,7 +359,7 @@ export function InventoryDispatchPage() {
         <div className="overflow-x-auto">
           <Table>
             <TableHeader>
-              <TableRow className="bg-zinc-50/70">
+              <TableRow>
                 <TableHead className="w-10 text-center text-[11px]">#</TableHead>
                 <TableHead className="text-[11px]">Dispatch / Invoice / Net Aging</TableHead>
                 <TableHead className="text-[11px]">Consignee &amp; Destination</TableHead>
@@ -381,12 +384,12 @@ export function InventoryDispatchPage() {
                   </TableCell>
                 </TableRow>
               ) : (
-                dispatches.map((d, idx) => {
+                dispatchPagination.paginatedItems.map((d, idx) => {
                   const fatOk = d.fat_status === 'Cleared' || d.fat_status === 'Sample_Exempt'
                   return (
                     <TableRow key={d.id}>
                       <TableCell className="text-center font-mono text-[11px] text-zinc-400 w-10">
-                        {idx + 1}
+                        {dispatchPagination.offset + idx + 1}
                       </TableCell>
                       <TableCell className="text-xs">
                         <div className="font-mono font-semibold text-zinc-900">{d.dispatch_number}</div>
@@ -524,6 +527,16 @@ export function InventoryDispatchPage() {
             </TableBody>
           </Table>
         </div>
+        {dispatchPagination.totalItems > 0 && (
+          <PaginationControls
+            currentPage={dispatchPagination.currentPage}
+            totalPages={dispatchPagination.totalPages}
+            totalItems={dispatchPagination.totalItems}
+            limit={dispatchPagination.limit}
+            onPageChange={dispatchPagination.setPage}
+            onLimitChange={dispatchPagination.setLimit}
+          />
+        )}
       </Card>
 
       {/* Modal: Queue SO / Tally Invoice Import (WH-11) */}

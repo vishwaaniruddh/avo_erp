@@ -13,7 +13,7 @@ class OrderController extends BaseController
     public function index(Request $request): void
     {
         $page = max(1, (int) $request->query('page', 1));
-        $limit = max(1, min(100, (int) $request->query('limit', 10)));
+        $limit = max(1, min(20, (int) $request->query('limit', 10)));
         $status = trim((string) $request->query('status', ''));
         $search = trim((string) $request->query('search', ''));
 

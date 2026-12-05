@@ -8,10 +8,10 @@ use App\Models\User;
 
 class AuthService
 {
-    public static function authenticate(string $email, string $password): ?array
+    public static function authenticate(string $identifier, string $password): ?array
     {
-        $user = User::findByEmail($email);
-        if (!$user) {
+        $user = User::findByIdentifier($identifier);
+        if (!$user || (isset($user['is_active']) && (int) $user['is_active'] === 0)) {
             return null;
         }
 
@@ -23,6 +23,7 @@ class AuthService
         $tokenPayload = [
             'id' => $user['id'],
             'name' => $user['name'],
+            'username' => $user['username'] ?? null,
             'email' => $user['email'],
             'role' => $user['role'],
             'role_type' => $user['role_type'] ?? 'Sales',
@@ -32,6 +33,8 @@ class AuthService
             'department' => $user['department'] ?? 'Operations',
             'region' => $user['region'] ?? 'North',
             'branch' => $user['branch'] ?? 'HQ Hub',
+            'phone' => $user['phone'] ?? null,
+            'emp_code' => $user['emp_code'] ?? null,
         ];
 
         $token = JwtService::encode($tokenPayload);
@@ -47,7 +50,7 @@ class AuthService
             ['login_time' => date('Y-m-d H:i:s')]
         );
 
-        unset($user['password_hash']);
+        unset($user['password_hash'], $user['temp_password']);
         $user['effective_scope'] = DataScopeService::resolveEffectiveScope($user);
         return [
             'token' => $token,
