@@ -9,6 +9,23 @@ import type {
   Customer,
   EffectiveScope,
   EmailSetting,
+  EngineerSparesCustody,
+  FreightLedgerEntry,
+  FreightRateCard,
+  InventoryBinStock,
+  InventoryOverview,
+  InventoryStockRequest,
+  StockBinType,
+  TransitLossClaim,
+  CarrierScorecard,
+  WarehouseDispatch,
+  WarehouseExpense,
+  WarehouseFatInspection,
+  WarehouseHub,
+  InventoryStockMovement,
+  InventoryAuditLedgerResponse,
+  InventoryReconciliationRow,
+  ProductAuditTimeline,
   EmailTemplate,
   Invoice,
   Order,
@@ -28,6 +45,7 @@ import type {
   SalesVisit,
   ScrapRecord,
   SiRfpCluster,
+  SiteSettings,
   StateMaster,
   TenderGuarantee,
   TenderRecord,
@@ -221,11 +239,27 @@ export const productApi = {
     const res = (await api.put(`/products/${id}`, data)) as unknown as ApiResponse<Product>
     return res.data!
   },
-  adjustStock: async (id: number, delta: number, reason: string) => {
+  adjustStock: async (
+    id: number,
+    delta: number,
+    reason: string,
+    meta?: {
+      warehouse_id?: number | null
+      movement_type?: string
+      reference_id?: string
+      source_location?: string
+      destination_location?: string
+    }
+  ) => {
     const res = (await api.patch(`/products/${id}/stock`, {
       delta,
       reason,
+      ...meta,
     })) as unknown as ApiResponse<Product>
+    return res.data!
+  },
+  getAuditTimeline: async (id: number) => {
+    const res = (await api.get(`/products/${id}/audit`)) as unknown as ApiResponse<ProductAuditTimeline>
     return res.data!
   },
   delete: async (id: number) => {
@@ -667,5 +701,225 @@ export const mastersApi = {
   deletePostOffice: async (id: number) => {
     const res = (await api.delete(`/masters/post-offices/${id}`)) as unknown as ApiResponse<null>
     return res
+  },
+}
+
+export const inventoryApi = {
+  getOverview: async () => {
+    const res = (await api.get('/inventory/overview')) as unknown as ApiResponse<InventoryOverview>
+    return res.data!
+  },
+  getWarehouses: async () => {
+    const res = (await api.get('/inventory/warehouses')) as unknown as ApiResponse<WarehouseHub[]>
+    return res.data || []
+  },
+  createWarehouse: async (data: Partial<WarehouseHub>) => {
+    const res = (await api.post('/inventory/warehouses', data)) as unknown as ApiResponse<WarehouseHub>
+    return res.data!
+  },
+  getBins: async (params?: { warehouse_id?: string | number; bin_type?: string; search?: string }) => {
+    const res = (await api.get('/inventory/bins', { params })) as unknown as ApiResponse<InventoryBinStock[]>
+    return res.data || []
+  },
+  adjustBin: async (data: {
+    warehouse_id: number
+    product_id: number
+    bin_type: StockBinType
+    quantity_delta: number
+    weight_kg?: number
+    remarks?: string
+  }) => {
+    const res = (await api.post('/inventory/bins/adjust', data)) as unknown as ApiResponse<InventoryBinStock>
+    return res.data!
+  },
+  getRequests: async (params?: { status?: string }) => {
+    const res = (await api.get('/inventory/requests', { params })) as unknown as ApiResponse<InventoryStockRequest[]>
+    return res.data || []
+  },
+  createRequest: async (data: {
+    warehouse_id: number
+    product_id: number
+    from_bin: StockBinType
+    to_bin?: StockBinType
+    request_type: string
+    quantity_delta: number
+    reason: string
+  }) => {
+    const res = (await api.post('/inventory/requests', data)) as unknown as ApiResponse<InventoryStockRequest>
+    return res.data!
+  },
+  decideRequest: async (id: number, decision: 'APPROVE' | 'REJECT') => {
+    const res = (await api.post(`/inventory/requests/${id}/decide`, { decision })) as unknown as ApiResponse<InventoryStockRequest>
+    return res.data!
+  },
+  getSparesCustody: async (params?: { status?: string }) => {
+    const res = (await api.get('/inventory/spares-custody', { params })) as unknown as ApiResponse<EngineerSparesCustody[]>
+    return res.data || []
+  },
+  issueSpares: async (data: {
+    warehouse_id: number
+    product_id: number
+    engineer_id: number
+    issued_qty: number
+    ticket_ref?: string
+    notes?: string
+  }) => {
+    const res = (await api.post('/inventory/spares-custody', data)) as unknown as ApiResponse<EngineerSparesCustody>
+    return res.data!
+  },
+  settleSpares: async (
+    id: number,
+    data: { consumed_delta: number; returned_good_delta: number; returned_repair_delta: number }
+  ) => {
+    const res = (await api.post(`/inventory/spares-custody/${id}/settle`, data)) as unknown as ApiResponse<EngineerSparesCustody>
+    return res.data!
+  },
+  getFatInspections: async (params?: { status?: string }) => {
+    const res = (await api.get('/inventory/fat', { params })) as unknown as ApiResponse<WarehouseFatInspection[]>
+    return res.data || []
+  },
+  submitFatDecision: async (
+    id: number,
+    data: {
+      decision: 'PASS' | 'FAIL'
+      serial_number?: string
+      certificate_ref?: string
+      thd_pct?: number
+      load_voltage?: string
+      discharge_test_notes?: string
+    }
+  ) => {
+    const res = (await api.post(`/inventory/fat/${id}/decide`, data)) as unknown as ApiResponse<WarehouseFatInspection>
+    return res.data!
+  },
+  getDispatches: async (params?: { status?: string; search?: string }) => {
+    const res = (await api.get('/inventory/dispatches', { params })) as unknown as ApiResponse<WarehouseDispatch[]>
+    return res.data || []
+  },
+  createDispatch: async (data: Partial<WarehouseDispatch> & { product_id?: number }) => {
+    const res = (await api.post('/inventory/dispatches', data)) as unknown as ApiResponse<WarehouseDispatch>
+    return res.data!
+  },
+  scanSerialAndPack: async (id: number, data: { serial_number: string; scan_mode: 'SCAN' | 'MOBILE' | 'MANUAL' }) => {
+    const res = (await api.post(`/inventory/dispatches/${id}/scan`, data)) as unknown as ApiResponse<WarehouseDispatch>
+    return res.data!
+  },
+  assignCourierDispatch: async (
+    id: number,
+    data: {
+      courier_id?: number
+      courier_name?: string
+      docket_lr_number: string
+      vehicle_number?: string
+      staging_dock?: string
+      etd_date?: string
+      eta_date?: string
+      weight_kg?: number
+    }
+  ) => {
+    const res = (await api.post(`/inventory/dispatches/${id}/dispatch`, data)) as unknown as ApiResponse<WarehouseDispatch>
+    return res.data!
+  },
+  updateTrackingOrPod: async (
+    id: number,
+    data: { milestone_status?: string; location?: string; note?: string; pod_file_ref?: string; is_delayed?: boolean }
+  ) => {
+    const res = (await api.post(`/inventory/dispatches/${id}/tracking`, data)) as unknown as ApiResponse<WarehouseDispatch>
+    return res.data!
+  },
+  getRateCards: async () => {
+    const res = (await api.get('/inventory/rate-cards')) as unknown as ApiResponse<FreightRateCard[]>
+    return res.data || []
+  },
+  saveRateCard: async (data: Partial<FreightRateCard>) => {
+    const res = (await api.post('/inventory/rate-cards', data)) as unknown as ApiResponse<FreightRateCard>
+    return res.data!
+  },
+  getFreightLedger: async (params?: { recon_status?: string; search?: string }) => {
+    const res = (await api.get('/inventory/freight', { params })) as unknown as ApiResponse<FreightLedgerEntry[]>
+    return res.data || []
+  },
+  saveFreightEntry: async (data: {
+    lr_number: string
+    courier_id?: number
+    courier_name?: string
+    transport_mode?: string
+    origin_warehouse_id?: number
+    destination_zone_id?: number
+    chargeable_weight_kg: number
+    billed_amount_inr: number
+    allocation_method: 'EQUAL' | 'VALUE'
+    linked_invoices: { invoice_number: string; contract_ref?: string; invoice_value: number }[]
+    days_open?: number
+    notes?: string
+  }) => {
+    const res = (await api.post('/inventory/freight', data)) as unknown as ApiResponse<FreightLedgerEntry>
+    return res.data!
+  },
+  getClaims: async () => {
+    const res = (await api.get('/inventory/claims')) as unknown as ApiResponse<TransitLossClaim[]>
+    return res.data || []
+  },
+  getCarrierScorecards: async () => {
+    const res = (await api.get('/inventory/claims/scorecard')) as unknown as ApiResponse<CarrierScorecard[]>
+    return res.data || []
+  },
+  createClaim: async (data: Partial<TransitLossClaim>) => {
+    const res = (await api.post('/inventory/claims', data)) as unknown as ApiResponse<TransitLossClaim>
+    return res.data!
+  },
+  cfoWriteOffClaim: async (id: number, cfo_justification: string) => {
+    const res = (await api.post(`/inventory/claims/${id}/write-off`, { cfo_justification })) as unknown as ApiResponse<TransitLossClaim>
+    return res.data!
+  },
+  getExpenses: async () => {
+    const res = (await api.get('/inventory/expenses')) as unknown as ApiResponse<WarehouseExpense[]>
+    return res.data || []
+  },
+  createExpense: async (data: Partial<WarehouseExpense>) => {
+    const res = (await api.post('/inventory/expenses', data)) as unknown as ApiResponse<WarehouseExpense>
+    return res.data!
+  },
+  decideExpense: async (id: number, decision: 'APPROVE' | 'REJECT') => {
+    const res = (await api.post(`/inventory/expenses/${id}/decide`, { decision })) as unknown as ApiResponse<WarehouseExpense>
+    return res.data!
+  },
+  getAuditLedger: async (params?: {
+    page?: number
+    limit?: number
+    product_id?: number | string
+    warehouse_id?: number | string
+    movement_type?: string
+    direction?: string
+    date_from?: string
+    date_to?: string
+    search?: string
+  }) => {
+    const res = (await api.get('/inventory/audit', { params })) as unknown as ApiResponse<InventoryAuditLedgerResponse>
+    return res.data!
+  },
+  getAuditReconciliation: async () => {
+    const res = (await api.get('/inventory/audit/reconciliation')) as unknown as ApiResponse<InventoryReconciliationRow[]>
+    return res.data || []
+  },
+  reconcileAuditVariance: async (data: {
+    product_id: number
+    warehouse_id?: number | null
+    mode: 'SYNC_CATALOG_FROM_BINS' | 'ADJUST_BIN_TO_CATALOG'
+    reason: string
+  }) => {
+    const res = (await api.post('/inventory/audit/reconcile', data)) as unknown as ApiResponse<InventoryStockMovement>
+    return res.data!
+  },
+}
+
+export const siteSettingsApi = {
+  get: async () => {
+    const res = (await api.get('/site-settings')) as unknown as ApiResponse<SiteSettings>
+    return res.data!
+  },
+  update: async (data: Partial<SiteSettings>) => {
+    const res = (await api.put('/site-settings', data)) as unknown as ApiResponse<SiteSettings>
+    return res.data!
   },
 }

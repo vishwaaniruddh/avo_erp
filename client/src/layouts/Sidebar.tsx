@@ -1,4 +1,4 @@
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { useEffect, useRef, useState } from 'react'
 import {
   Users,
@@ -27,11 +27,20 @@ import {
   Headphones,
   MapPinned,
   Hash,
+  Package,
+  Boxes,
+  Barcode,
+  Receipt,
+  ShieldAlert,
+  ClipboardList,
+  History,
   PanelLeftClose,
   PanelLeftOpen,
+  Settings,
   X,
 } from 'lucide-react'
 import { useAuthStore } from '@/store/authStore'
+import { useSiteSettingsStore } from '@/store/siteSettingsStore'
 
 interface SidebarProps {
   isOpen?: boolean
@@ -40,7 +49,7 @@ interface SidebarProps {
   onToggleCollapse?: () => void
 }
 
-type FlyoutKey = 'users' | 'masters' | 'sales'
+type FlyoutKey = 'users' | 'masters' | 'sales' | 'inventory'
 
 interface FlyoutState {
   key: FlyoutKey
@@ -55,11 +64,12 @@ export function Sidebar({
   onToggleCollapse,
 }: SidebarProps) {
   const location = useLocation()
-  const navigate = useNavigate()
-  const { user, logout, canAccessSuperadmin, canAccessSales } = useAuthStore()
+  const { user, logout, canAccessSuperadmin, canAccessSales, canAccessInventory } = useAuthStore()
+  const siteSettings = useSiteSettingsStore((s) => s.settings)
 
   const hasSuperadmin = canAccessSuperadmin()
   const hasSales = canAccessSales()
+  const hasInventory = canAccessInventory()
 
   const isDashboardPath = location.pathname === '/dashboard'
   const isUsersPath = ['/users', '/roles', '/permissions', '/access-scope'].some((p) =>
@@ -76,13 +86,16 @@ export function Sidebar({
       '/masters/pincodes',
     ].some((p) => location.pathname.startsWith(p)) || location.pathname === '/masters'
   const isMastersPath = location.pathname.startsWith('/masters')
+  const isSiteSettingsPath = location.pathname.startsWith('/site-settings')
   const isSalesPath = location.pathname.startsWith('/sales')
+  const isInventoryPath = location.pathname.startsWith('/inventory')
 
   const [manualGroups, setManualGroups] = useState<{
     users?: boolean
     masters?: boolean
     location?: boolean
     sales?: boolean
+    inventory?: boolean
   }>({})
   const [flyout, setFlyout] = useState<FlyoutState | null>(null)
   const flyoutRef = useRef<HTMLElement | null>(null)
@@ -90,10 +103,11 @@ export function Sidebar({
   const asideRef = useRef<HTMLElement | null>(null)
 
   // Expanded accordion state on mobile or expanded desktop
-  const isUsersOpen = manualGroups.users ?? (isUsersPath || (hasSuperadmin && !isEmailPath && !isMastersPath && !isSalesPath))
+  const isUsersOpen = manualGroups.users ?? (isUsersPath || (hasSuperadmin && !isEmailPath && !isMastersPath && !isSiteSettingsPath && !isSalesPath && !isInventoryPath))
   const isMastersOpen = manualGroups.masters ?? isMastersPath
   const isLocationOpen = manualGroups.location ?? true
   const isSalesOpen = manualGroups.sales ?? isSalesPath
+  const isInventoryOpen = manualGroups.inventory ?? isInventoryPath
 
   // Close flyout on Escape or outside click and move focus into flyout for keyboard navigation
   useEffect(() => {
@@ -149,6 +163,15 @@ export function Sidebar({
     { name: 'SI Multi-Bid Hit Rate', path: '/sales/clustering', icon: Layers },
     { name: 'Tender Register & BG', path: '/sales/tenders', icon: Award },
     { name: 'Order Milestones & Audit', path: '/sales/milestones', icon: FileCheck2 },
+  ]
+
+  const inventorySubItems = [
+    { name: 'Stock Bins & FAT Gate', path: '/inventory/bins', icon: Boxes },
+    { name: 'Dispatch & Serial Scan', path: '/inventory/dispatch', icon: Barcode },
+    { name: 'Freight & Rate Audit', path: '/inventory/freight', icon: Receipt },
+    { name: 'Transit Loss & CFO Gate', path: '/inventory/claims', icon: ShieldAlert },
+    { name: 'Product Catalog', path: '/inventory/catalog', icon: ClipboardList },
+    { name: 'Stock Audit Engine', path: '/inventory/audit', icon: History },
   ]
 
   const isDesktopCollapsed = isCollapsed && !isOpen
@@ -207,17 +230,17 @@ export function Sidebar({
             </div>
             <div className="truncate">
               <div className="flex items-center gap-1.5">
-                <h1 className="font-bold text-xs tracking-tight text-white leading-none">
-                  AVO ERP
+                <h1 className="font-bold text-xs tracking-tight text-white leading-none truncate">
+                  {siteSettings.site_title || 'AVO ERP'}
                 </h1>
-                <span className="text-[9px] px-1.5 py-0.5 rounded font-mono font-semibold bg-zinc-800 text-zinc-300 border border-zinc-700/60 leading-none">
-                  v2.0
+                <span className="text-[9px] px-1.5 py-0.5 rounded font-mono font-semibold bg-zinc-800 text-zinc-300 border border-zinc-700/60 leading-none shrink-0">
+                  {siteSettings.app_version || 'v2.0'}
                 </span>
               </div>
               <div className="flex items-center gap-1.5 mt-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
                 <span className="text-[10px] text-zinc-400 block leading-none font-medium truncate">
-                  Enterprise Core
+                  {siteSettings.site_tagline || 'Enterprise Core'}
                 </span>
               </div>
             </div>
@@ -493,6 +516,26 @@ export function Sidebar({
                     </ul>
                   )}
                 </div>
+
+                {/* - Site Settings */}
+                <Link
+                  to="/site-settings"
+                  onClick={handleNavigateLink}
+                  title="Site Settings"
+                  aria-label="Site Settings"
+                  className={`flex items-center px-2.5 py-2 rounded-md text-xs transition-all ${
+                    isCollapsed ? 'md:justify-center md:px-0' : ''
+                  } ${
+                    isSiteSettingsPath
+                      ? 'bg-zinc-900 text-white font-medium border border-zinc-800 shadow-2xs'
+                      : 'text-zinc-400 hover:bg-zinc-900/60 hover:text-zinc-200'
+                  }`}
+                >
+                  <Settings
+                    className={`w-4 h-4 shrink-0 ${isCollapsed ? 'md:mr-0 mr-2' : 'mr-2'} ${isSiteSettingsPath ? 'text-white' : 'text-zinc-400'}`}
+                  />
+                  <span className={`truncate ${isCollapsed ? 'md:hidden' : ''}`}>Site Settings</span>
+                </Link>
               </div>
             </div>
           )}
@@ -514,13 +557,9 @@ export function Sidebar({
                   aria-label="Sales & Tender Platform"
                   aria-expanded={isDesktopCollapsed ? flyout?.key === 'sales' : isSalesOpen}
                   onClick={(e) =>
-                    handleGroupTriggerClick('sales', e, () => {
-                      if (!isSalesPath) {
-                        navigate('/sales/leads')
-                      } else {
-                        setManualGroups((p) => ({ ...p, sales: !isSalesOpen }))
-                      }
-                    })
+                    handleGroupTriggerClick('sales', e, () =>
+                      setManualGroups((p) => ({ ...p, sales: !isSalesOpen }))
+                    )
                   }
                   className={`w-full flex items-center px-2.5 py-2 rounded-md text-xs transition-all cursor-pointer ${
                     isCollapsed ? 'md:justify-center md:px-0 justify-between' : 'justify-between'
@@ -574,6 +613,80 @@ export function Sidebar({
               </div>
             </div>
           )}
+
+          {/* OPERATIONS & LOGISTICS SECTION (Module 11: Inventory, Warehouse, Dispatch & Freight) */}
+          {hasInventory && (
+            <div className="space-y-1 pt-2 border-t border-zinc-900">
+              <div className={`px-2 py-0.5 text-[9px] font-bold text-zinc-500 uppercase tracking-widest flex items-center justify-between ${isCollapsed ? 'md:hidden' : ''}`}>
+                <span className="flex items-center gap-1">
+                  <Truck className="w-3 h-3 text-zinc-400" />
+                  Operations &amp; Logistics
+                </span>
+              </div>
+
+              <div className="space-y-1 mt-1">
+                <button
+                  type="button"
+                  title="Inventory & Logistics"
+                  aria-label="Inventory & Logistics"
+                  aria-expanded={isDesktopCollapsed ? flyout?.key === 'inventory' : isInventoryOpen}
+                  onClick={(e) =>
+                    handleGroupTriggerClick('inventory', e, () =>
+                      setManualGroups((p) => ({ ...p, inventory: !isInventoryOpen }))
+                    )
+                  }
+                  className={`w-full flex items-center px-2.5 py-2 rounded-md text-xs transition-all cursor-pointer ${
+                    isCollapsed ? 'md:justify-center md:px-0 justify-between' : 'justify-between'
+                  } ${
+                    isInventoryPath || (isDesktopCollapsed && flyout?.key === 'inventory')
+                      ? 'bg-zinc-900 text-white font-medium border border-zinc-800 shadow-2xs'
+                      : 'text-zinc-400 hover:bg-zinc-900/60 hover:text-zinc-200'
+                  }`}
+                >
+                  <div className="flex items-center truncate">
+                    <Package
+                      className={`w-4 h-4 shrink-0 ${isCollapsed ? 'md:mr-0 mr-2' : 'mr-2'} ${isInventoryPath ? 'text-white' : 'text-zinc-400'}`}
+                    />
+                    <span className={`truncate ${isCollapsed ? 'md:hidden' : ''}`}>Inventory &amp; Logistics</span>
+                  </div>
+                  <span className={isCollapsed ? 'md:hidden' : ''}>
+                    {isInventoryOpen ? (
+                      <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0 ml-1" />
+                    ) : (
+                      <ChevronRight className="w-3.5 h-3.5 text-zinc-500 shrink-0 ml-1" />
+                    )}
+                  </span>
+                </button>
+
+                {isInventoryOpen && (
+                  <div className={`space-y-0.5 ml-3 pl-2.5 border-l border-zinc-800/80 pt-1 mt-0.5 ${isCollapsed ? 'md:hidden' : ''}`}>
+                    {inventorySubItems.map((item) => {
+                      const Icon = item.icon
+                      const isActive =
+                        location.pathname === item.path ||
+                        (location.pathname === '/inventory' && item.path === '/inventory/bins')
+
+                      return (
+                        <Link
+                          key={item.path}
+                          to={item.path}
+                          onClick={handleNavigateLink}
+                          className={`flex items-center px-2 py-1.5 rounded-md text-[11px] transition-all ${
+                            isActive
+                              ? 'bg-zinc-800 text-white font-medium border border-zinc-700/60 shadow-2xs'
+                              : 'text-zinc-400 hover:bg-zinc-900/60 hover:text-zinc-200'
+                          }`}
+                        >
+                          <Icon className={`w-3 h-3 mr-2 shrink-0 ${isActive ? 'text-white' : 'text-zinc-500'}`} />
+                          <span className="truncate">{item.name}</span>
+                        </Link>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
         </nav>
 
         {/* User Profile Footer */}
@@ -581,14 +694,14 @@ export function Sidebar({
           <div className={`flex items-center ${isCollapsed ? 'md:flex-col md:gap-2 justify-between' : 'justify-between'}`}>
             <div
               className="flex items-center space-x-2.5 truncate"
-              title={`${user?.name || 'Alexander Vance'} (${user?.designation || user?.role_type || 'Superadmin'})`}
+              title={`${user?.name || 'Authenticated User'} (${user?.designation || user?.role_type || 'User'})`}
             >
               <div className="w-7 h-7 rounded-full bg-zinc-850 border border-zinc-750 flex items-center justify-center font-bold text-[10px] text-zinc-200 shrink-0 shadow-xs">
-                {user?.name ? user.name.substring(0, 2).toUpperCase() : 'AV'}
+                {user?.name ? user.name.substring(0, 2).toUpperCase() : 'US'}
               </div>
               <div className={`truncate ${isCollapsed ? 'md:hidden' : ''}`}>
                 <p className="text-[11px] font-semibold text-zinc-200 truncate leading-tight">
-                  {user?.name || 'Alexander Vance'}
+                  {user?.name || 'Authenticated User'}
                 </p>
                 <p className="text-[9px] text-zinc-500 truncate leading-tight mt-0.5">
                   {user?.designation || user?.role_type || 'Superadmin'}
@@ -598,8 +711,8 @@ export function Sidebar({
             <button
               type="button"
               onClick={logout}
-              title="Sign Out of AVO ERP"
-              aria-label="Sign Out of AVO ERP"
+              title={`Sign Out of ${siteSettings.site_title || 'AVO ERP'}`}
+              aria-label={`Sign Out of ${siteSettings.site_title || 'AVO ERP'}`}
               className="p-1.5 rounded-md text-zinc-400 hover:text-white hover:bg-zinc-900 transition-colors cursor-pointer shrink-0"
             >
               <LogOut className="w-3.5 h-3.5" />
@@ -707,6 +820,35 @@ export function Sidebar({
                 const isActive =
                   location.pathname === item.path ||
                   (location.pathname === '/sales' && item.path === '/sales/leads')
+                return (
+                  <Link
+                    key={item.path}
+                    to={item.path}
+                    onClick={handleNavigateLink}
+                    className={`flex items-center px-2 py-1.5 rounded-md text-xs transition-colors ${
+                      isActive
+                        ? 'bg-zinc-800 text-white font-medium'
+                        : 'text-zinc-300 hover:bg-zinc-900 hover:text-white'
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5 mr-2 shrink-0 text-zinc-400" />
+                    <span className="truncate">{item.name}</span>
+                  </Link>
+                )
+              })}
+            </div>
+          )}
+
+          {flyout.key === 'inventory' && (
+            <div className="space-y-0.5">
+              <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400 border-b border-zinc-800/80 mb-1">
+                Inventory &amp; Logistics
+              </div>
+              {inventorySubItems.map((item) => {
+                const Icon = item.icon
+                const isActive =
+                  location.pathname === item.path ||
+                  (location.pathname === '/inventory' && item.path === '/inventory/bins')
                 return (
                   <Link
                     key={item.path}

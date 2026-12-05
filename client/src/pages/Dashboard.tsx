@@ -24,7 +24,8 @@ import { dashboardApi } from '@/api/services'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { formatCurrency, formatDate } from '@/lib/utils'
+import { formatCurrency } from '@/lib/utils'
+import { useSiteSettingsStore } from '@/store/siteSettingsStore'
 import { Link } from 'react-router-dom'
 
 const STATUS_COLORS: Record<string, string> = {
@@ -36,6 +37,8 @@ const STATUS_COLORS: Record<string, string> = {
 }
 
 export function Dashboard() {
+  const siteSettings = useSiteSettingsStore((s) => s.settings)
+  const currencySymbol = siteSettings.currency_symbol || '₹'
   const { data, isLoading, error } = useQuery({
     queryKey: ['dashboard-metrics'],
     queryFn: dashboardApi.getMetrics,
@@ -157,12 +160,12 @@ export function Dashboard() {
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={category_breakdown}>
                 <XAxis dataKey="category" tick={{ fontSize: 11 }} />
-                <YAxis tickFormatter={(val) => `$${val}`} tick={{ fontSize: 11 }} />
+                <YAxis tickFormatter={(val) => `${currencySymbol}${val}`} tick={{ fontSize: 11 }} />
                 <Tooltip
                   formatter={(val: any) => [formatCurrency(Number(val)), 'Inventory Value']}
                   labelStyle={{ fontWeight: 'bold' }}
                 />
-                <Bar dataKey="inventory_value" fill="#3b82f6" radius={[6, 6, 0, 0]} name="Value ($)" />
+                <Bar dataKey="inventory_value" fill="#3b82f6" radius={[6, 6, 0, 0]} name={`Value (${currencySymbol})`} />
               </BarChart>
             </ResponsiveContainer>
           </CardContent>

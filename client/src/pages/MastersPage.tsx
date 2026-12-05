@@ -23,6 +23,7 @@ import {
   XCircle,
 } from 'lucide-react'
 import { mastersApi, customerApi } from '@/api/services'
+import { useSiteSettingsStore } from '@/store/siteSettingsStore'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -101,6 +102,9 @@ function formatTrackingUrl(template?: string | null): string | null {
 export function MastersPage() {
   const { entity } = useParams<{ entity?: string }>()
   const queryClient = useQueryClient()
+  const siteSettings = useSiteSettingsStore((s) => s.settings)
+  const sym = siteSettings.currency_symbol || '₹'
+  const loc = siteSettings.currency_locale || 'en-IN'
 
   const activeTab: MasterTab =
     entity && VALID_TABS.includes(entity as MasterTab) ? (entity as MasterTab) : 'cities'
@@ -946,7 +950,7 @@ export function MastersPage() {
           {
             key: 'credit',
             label: 'Credit Limit',
-            value: `₹${totalCredit.toLocaleString('en-IN')}`,
+            value: `${sym}${totalCredit.toLocaleString(loc)}`,
             subtitle: 'Combined credit exposure',
             icon: CheckCircle2,
             tone: 'accent' as const,
@@ -954,7 +958,7 @@ export function MastersPage() {
           {
             key: 'outstanding',
             label: 'Outstanding Due',
-            value: `₹${totalOutstanding.toLocaleString('en-IN')}`,
+            value: `${sym}${totalOutstanding.toLocaleString(loc)}`,
             subtitle: `${dueCount} account(s) with balance`,
             icon: AlertCircle,
             tone: 'inactive' as const,
@@ -964,7 +968,7 @@ export function MastersPage() {
       default:
         return []
     }
-  }, [activeTab, statusFilter, tierFilter, cities, states, zones, countries, couriers, customers])
+  }, [activeTab, statusFilter, tierFilter, cities, states, zones, countries, couriers, customers, loc, sym])
 
   const isCourierValidationInvalid =
     activeTab === 'couriers' &&
@@ -1322,8 +1326,8 @@ export function MastersPage() {
                         <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px]">Customer & Company</TableHead>
                         <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px]">Contact (Email & Phone)</TableHead>
                         <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px]">Tax ID / GSTIN</TableHead>
-                        <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px] text-right">Credit Limit (₹)</TableHead>
-                        <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px] text-right">Outstanding (₹)</TableHead>
+                        <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px] text-right">Credit Limit ({sym})</TableHead>
+                        <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px] text-right">Outstanding ({sym})</TableHead>
                         <TableHead scope="col" className="font-semibold text-zinc-600 text-[11px]">Territory &amp; Address</TableHead>
                       </>
                     )}
@@ -1539,13 +1543,13 @@ export function MastersPage() {
                                 {item.tax_number || '—'}
                               </TableCell>
                               <TableCell className="whitespace-nowrap font-mono text-xs text-right font-medium text-zinc-900">
-                                ₹{Number(item.credit_limit || 0).toLocaleString('en-IN')}
+                                {sym}{Number(item.credit_limit || 0).toLocaleString(loc)}
                               </TableCell>
                               <TableCell className="whitespace-nowrap font-mono text-xs text-right">
                                 {Number(item.outstanding_balance || 0) > 0 ? (
-                                  <span className="text-amber-600 font-medium">₹{Number(item.outstanding_balance).toLocaleString('en-IN')}</span>
+                                  <span className="text-amber-600 font-medium">{sym}{Number(item.outstanding_balance).toLocaleString(loc)}</span>
                                 ) : (
-                                  <span className="text-emerald-600 font-medium">₹0</span>
+                                  <span className="text-emerald-600 font-medium">{sym}0</span>
                                 )}
                               </TableCell>
                               <TableCell className="text-xs text-zinc-500 max-w-xs" title={item.address || undefined}>
@@ -2206,7 +2210,7 @@ export function MastersPage() {
                 </div>
                 <div>
                   <Label htmlFor="customerCreditInput" className="text-[11px] font-medium text-zinc-700">
-                    Credit Limit (₹)
+                    Credit Limit ({sym})
                   </Label>
                   <Input
                     id="customerCreditInput"

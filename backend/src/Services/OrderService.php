@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Core\Cache\CacheManager;
+use App\Core\Database;
 use App\Models\AuditLog;
 use App\Models\Customer;
 use App\Models\Order;
@@ -21,6 +22,20 @@ class OrderService
     public const STATUS_INVOICED = 'invoiced';
 
     public const HIGH_VALUE_THRESHOLD = 1000.00;
+
+    public static function getHighValueThreshold(): float
+    {
+        try {
+            $pdo = \App\Core\Database::getConnection();
+            $val = $pdo->query("SELECT high_value_order_threshold FROM site_settings ORDER BY id ASC LIMIT 1")->fetchColumn();
+            if ($val !== false && $val !== null) {
+                return max(0.0, (float)$val);
+            }
+        } catch (\Throwable $e) {
+            // Fall back cleanly if site_settings table is absent
+        }
+        return self::HIGH_VALUE_THRESHOLD;
+    }
 
     /**
      * Authoritative Final Tax & Total Calculation (PHP Backend)
@@ -153,8 +168,8 @@ class OrderService
         }
 
         // 5. Approval Workflow initial status determination
-        // Orders over HIGH_VALUE_THRESHOLD require approval workflow
-        $status = ($calc['grand_total'] >= self::HIGH_VALUE_THRESHOLD) 
+        // Orders over configured threshold require approval workflow
+        $status = ($calc['grand_total'] >= self::getHighValueThreshold()) 
             ? self::STATUS_PENDING 
             : self::STATUS_APPROVED;
 
@@ -192,9 +207,32 @@ class OrderService
 
             // If auto-approved, decrement stock right away
             if ($status === self::STATUS_APPROVED) {
+                $beforeStock = (int) $verifiedProducts[$item['product_id']]['stock_quantity'];
+                $afterStock = $beforeStock - (int) $item['quantity'];
                 Product::update($item['product_id'], [
-                    'stock_quantity' => $verifiedProducts[$item['product_id']]['stock_quantity'] - $item['quantity'],
+                    'stock_quantity' => $afterStock,
                     'updated_at' => date('Y-m-d H:i:s'),
+                ]);
+
+                InventoryAuditService::recordMovement(Database::getConnection(), [
+                    'product_id' => (int) $item['product_id'],
+                    'product_sku' => $item['sku'],
+                    'product_name' => $item['product_name'],
+                    'warehouse_id' => null,
+                    'movement_type' => 'SALES_ORDER_ALLOCATION',
+                    'direction' => 'OUT',
+                    'moved_qty' => (int) $item['quantity'],
+                    'quantity_delta' => -(int) $item['quantity'],
+                    'stock_before' => $beforeStock,
+                    'stock_after' => $afterStock,
+                    'source_location' => 'Product Catalog Fulfillment Pool',
+                    'destination_location' => "Sales Order {$orderNumber} ({$customer['name']})",
+                    'reference_type' => 'SalesOrder',
+                    'reference_id' => $orderNumber,
+                    'reason' => "Auto-approved Sales Order {$orderNumber} stock deduction",
+                    'performed_by_id' => (int) ($user['id'] ?? 1),
+                    'performed_by_name' => (string) ($user['name'] ?? 'User'),
+                    'performed_by_role' => (string) ($user['role'] ?? 'sales'),
                 ]);
             }
         }
@@ -250,10 +288,33 @@ class OrderService
         // Decrement stock for all items
         foreach ($order['items'] as $item) {
             $product = Product::find($item['product_id']);
-            $newStock = $product['stock_quantity'] - $item['quantity'];
+            $beforeStock = (int) $product['stock_quantity'];
+            $newStock = $beforeStock - (int) $item['quantity'];
             Product::update($product['id'], [
                 'stock_quantity' => $newStock,
                 'updated_at' => date('Y-m-d H:i:s'),
+            ]);
+
+            InventoryAuditService::recordMovement(Database::getConnection(), [
+                'product_id' => (int) $product['id'],
+                'product_sku' => $product['sku'],
+                'product_name' => $product['name'],
+                'warehouse_id' => null,
+                'movement_type' => 'SALES_ORDER_ALLOCATION',
+                'direction' => 'OUT',
+                'moved_qty' => (int) $item['quantity'],
+                'quantity_delta' => -(int) $item['quantity'],
+                'stock_before' => $beforeStock,
+                'stock_after' => $newStock,
+                'source_location' => 'Product Catalog Fulfillment Pool',
+                'destination_location' => "Sales Order {$order['order_number']} ({$order['customer_name']})",
+                'reference_type' => 'SalesOrder',
+                'reference_id' => $order['order_number'],
+                'reason' => "Manager-approved Sales Order {$order['order_number']} stock deduction",
+                'unit_cost_snapshot' => (float) ($product['cost_price'] ?? 0),
+                'performed_by_id' => (int) ($user['id'] ?? 1),
+                'performed_by_name' => (string) ($user['name'] ?? 'Manager'),
+                'performed_by_role' => (string) ($user['role'] ?? 'manager'),
             ]);
         }
 

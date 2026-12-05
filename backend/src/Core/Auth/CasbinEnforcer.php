@@ -90,6 +90,16 @@ class CasbinEnforcer
         }
 
         // =========================================================================
+        // SPECIAL SECURITY GATE: Superadmin Site & System Settings
+        // =========================================================================
+        if (preg_match('#^/api/site-settings#', $path)) {
+            if ($method === 'GET') {
+                return true;
+            }
+            return $role === 'admin' || in_array($roleType, ['Admin', 'Executive'], true) || $level === 'L3';
+        }
+
+        // =========================================================================
         // SPECIAL SECURITY GATE: Superadmin Masters, Customers & Email Settings
         // =========================================================================
         if (preg_match('#^/api/email#', $path) || preg_match('#^/api/masters#', $path) || preg_match('#^/api/customers#', $path)) {
@@ -112,6 +122,28 @@ class CasbinEnforcer
             }
             // General Sales access: Sales, Executive, Admin, Finance, Project
             return in_array($roleType, ['Sales', 'Executive', 'Admin', 'Finance', 'Project']);
+        }
+
+        // =========================================================================
+        // SPECIAL SECURITY GATE: Warehouse, Inventory, Dispatch & Freight (Module 11)
+        // =========================================================================
+        if (preg_match('#^/api/products/\d+/audit$#', $path) && $method === 'GET') {
+            return in_array($roleType, ['Operations/Warehouse', 'Executive', 'Admin', 'Finance', 'Service Field', 'Service Desk', 'Repair', 'Project', 'Sales'], true);
+        }
+
+        if (preg_match('#^/api/inventory#', $path)) {
+            // FR-11 Mandatory CFO Write-Off Gate: strictly Admin / Executive / L3 Finance
+            if (preg_match('#^/api/inventory/claims/\d+/write-off$#', $path)) {
+                return ($roleType === 'Finance' && $level === 'L3') || in_array($roleType, ['Executive', 'Admin'], true);
+            }
+            // Manager / L2+ approval gates for stock discrepancy, reconciliation & warehouse expenses
+            if (preg_match('#^/api/inventory/(requests|expenses)/\d+/decide$#', $path) || preg_match('#^/api/inventory/audit/reconcile$#', $path)) {
+                return in_array($level, ['L2', 'L3'], true) || in_array($roleType, ['Executive', 'Admin'], true);
+            }
+            if ($method === 'GET') {
+                return in_array($roleType, ['Operations/Warehouse', 'Executive', 'Admin', 'Finance', 'Service Field', 'Service Desk', 'Repair', 'Project', 'Sales'], true);
+            }
+            return in_array($roleType, ['Operations/Warehouse', 'Executive', 'Admin', 'Finance', 'Service Field', 'Repair', 'Project'], true);
         }
 
         // Standard role enforcement fallback via Casbin policy engine

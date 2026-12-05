@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import { invoiceApi } from '@/api/services'
 import { useAuthStore } from '@/store/authStore'
+import { useSiteSettingsStore } from '@/store/siteSettingsStore'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -26,6 +27,13 @@ import type { Invoice, PaginatedResult } from '@/types'
 export function Invoices() {
   const queryClient = useQueryClient()
   const { user } = useAuthStore()
+  const siteSettings = useSiteSettingsStore((s) => s.settings)
+  const companyInitials = (siteSettings.company_name || siteSettings.site_title || 'AV')
+    .split(/\s+/)
+    .map((w) => w[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase()
 
   const [page, setPage] = useState(1)
   const [limit, setLimit] = useState(10)
@@ -131,6 +139,7 @@ export function Invoices() {
           <Table>
             <TableHeader>
               <TableRow>
+                <TableHead className="w-10 text-center">#</TableHead>
                 <TableHead>Invoice #</TableHead>
                 <TableHead>Customer</TableHead>
                 <TableHead>Subtotal</TableHead>
@@ -144,19 +153,22 @@ export function Invoices() {
             <TableBody>
               {isLoading ? (
                 <TableRow>
-                  <TableCell colSpan={8} className="h-32 text-center text-slate-500">
+                  <TableCell colSpan={9} className="h-32 text-center text-slate-500">
                     Loading invoices...
                   </TableCell>
                 </TableRow>
               ) : !data || data.data.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={8} className="h-32 text-center text-slate-500">
+                  <TableCell colSpan={9} className="h-32 text-center text-slate-500">
                     No invoices generated yet.
                   </TableCell>
                 </TableRow>
               ) : (
-                data.data.map((invoice) => (
+                data.data.map((invoice, idx) => (
                   <TableRow key={invoice.id}>
+                    <TableCell className="text-center font-mono text-xs text-slate-400 w-10">
+                      {(data.pagination.page - 1) * data.pagination.limit + idx + 1}
+                    </TableCell>
                     <TableCell className="font-mono text-xs font-bold text-blue-600">
                       {invoice.invoice_number}
                     </TableCell>
@@ -226,12 +238,20 @@ export function Invoices() {
             <div className="space-y-1">
               <div className="flex items-center space-x-2">
                 <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center text-white font-bold">
-                  AV
+                  {companyInitials}
                 </div>
-                <h2 className="text-xl font-bold text-slate-900">AVO ERP ENTERPRISE</h2>
+                <h2 className="text-xl font-bold text-slate-900">
+                  {siteSettings.company_name || siteSettings.site_title || 'AVO ERP'}
+                </h2>
               </div>
-              <p className="text-xs text-slate-500">100 Enterprise Way, Suite 800, Silicon Valley, CA</p>
-              <p className="text-xs text-slate-500">Tax ID: US-EIN-9844201 | billing@avoerp.com</p>
+              {siteSettings.company_address && (
+                <p className="text-xs text-slate-500">{siteSettings.company_address}</p>
+              )}
+              <p className="text-xs text-slate-500">
+                {siteSettings.tax_id_value ? `${siteSettings.tax_id_label || 'Tax ID'}: ${siteSettings.tax_id_value}` : ''}
+                {siteSettings.tax_id_value && siteSettings.company_email ? ' | ' : ''}
+                {siteSettings.company_email || ''}
+              </p>
             </div>
             <div className="text-right space-y-1">
               <h3 className="text-2xl font-extrabold text-blue-700 tracking-tight">INVOICE</h3>
@@ -279,6 +299,7 @@ export function Invoices() {
             <Table>
               <TableHeader>
                 <TableRow>
+                  <TableHead className="w-10 text-center">#</TableHead>
                   <TableHead>SKU</TableHead>
                   <TableHead>Description</TableHead>
                   <TableHead className="text-right">Qty</TableHead>
@@ -291,6 +312,9 @@ export function Invoices() {
               <TableBody>
                 {selectedInvoice?.order?.items?.map((item, idx) => (
                   <TableRow key={idx}>
+                    <TableCell className="text-center font-mono text-xs text-slate-400 w-10">
+                      {idx + 1}
+                    </TableCell>
                     <TableCell className="font-mono text-xs">{item.sku}</TableCell>
                     <TableCell className="font-medium">{item.product_name}</TableCell>
                     <TableCell className="text-right">{item.quantity}</TableCell>

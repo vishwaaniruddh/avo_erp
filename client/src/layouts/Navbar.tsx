@@ -14,6 +14,10 @@ export function Navbar({ onToggleMenu, isSidebarCollapsed = false, onToggleColla
 
   const moduleTitle = location.pathname.startsWith('/sales')
     ? 'Commercial & Bidding'
+    : location.pathname.startsWith('/inventory/audit')
+    ? 'Operations: Inventory Audit Engine'
+    : location.pathname.startsWith('/inventory')
+    ? 'Operations: Inventory & Logistics'
     : location.pathname.startsWith('/email/settings')
     ? 'Superadmin: Emails — Settings'
     : location.pathname.startsWith('/email')
@@ -24,6 +28,8 @@ export function Navbar({ onToggleMenu, isSidebarCollapsed = false, onToggleColla
     ? 'Superadmin: Masters — Customer'
     : location.pathname.startsWith('/masters')
     ? 'Superadmin: Masters — Location'
+    : location.pathname.startsWith('/site-settings')
+    ? 'Superadmin: Site & System Settings'
     : location.pathname.startsWith('/access-scope')
     ? 'Superadmin: Data Access & Scope'
     : 'Superadmin: Users & Access Control'

@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { orderApi, invoiceApi } from '@/api/services'
 import { useAuthStore } from '@/store/authStore'
+import { useSiteSettingsStore } from '@/store/siteSettingsStore'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -37,6 +38,7 @@ const STATUS_BADGES: Record<string, 'default' | 'secondary' | 'warning' | 'succe
 export function Orders() {
   const queryClient = useQueryClient()
   const { user, canApproveOrders, canGenerateInvoices } = useAuthStore()
+  useSiteSettingsStore((s) => s.settings)
 
   const [page, setPage] = useState(1)
   const [limit, setLimit] = useState(10)
@@ -184,6 +186,7 @@ export function Orders() {
           <Table>
             <TableHeader>
               <TableRow>
+                <TableHead className="w-10 text-center">#</TableHead>
                 <TableHead>Order #</TableHead>
                 <TableHead>Customer</TableHead>
                 <TableHead>Grand Total</TableHead>
@@ -196,23 +199,26 @@ export function Orders() {
             <TableBody>
               {isLoading ? (
                 <TableRow>
-                  <TableCell colSpan={7} className="h-32 text-center text-slate-500">
+                  <TableCell colSpan={8} className="h-32 text-center text-slate-500">
                     Loading sales orders...
                   </TableCell>
                 </TableRow>
               ) : !data || data.data.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={7} className="h-32 text-center text-slate-500">
+                  <TableCell colSpan={8} className="h-32 text-center text-slate-500">
                     No orders found.
                   </TableCell>
                 </TableRow>
               ) : (
-                data.data.map((order) => {
+                data.data.map((order, idx) => {
                   const isPending = order.status === 'pending_approval'
                   const isApproved = order.status === 'approved'
 
                   return (
                     <TableRow key={order.id}>
+                      <TableCell className="text-center font-mono text-xs text-slate-400 w-10">
+                        {(data.pagination.page - 1) * data.pagination.limit + idx + 1}
+                      </TableCell>
                       <TableCell className="font-mono text-xs font-bold text-blue-600">
                         {order.order_number}
                       </TableCell>
@@ -330,6 +336,7 @@ export function Orders() {
               <Table>
                 <TableHeader>
                   <TableRow>
+                    <TableHead className="w-10 text-center">#</TableHead>
                     <TableHead>SKU</TableHead>
                     <TableHead>Item</TableHead>
                     <TableHead>Qty</TableHead>
@@ -341,6 +348,9 @@ export function Orders() {
                 <TableBody>
                   {selectedOrder.items?.map((item, idx) => (
                     <TableRow key={idx}>
+                      <TableCell className="text-center font-mono text-xs text-slate-400 w-10">
+                        {idx + 1}
+                      </TableCell>
                       <TableCell className="font-mono text-xs">{item.sku}</TableCell>
                       <TableCell className="font-medium">{item.product_name}</TableCell>
                       <TableCell>{item.quantity}</TableCell>

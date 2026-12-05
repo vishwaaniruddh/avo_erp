@@ -27,12 +27,14 @@ use App\Controllers\CustomerController;
 use App\Controllers\DashboardController;
 use App\Controllers\EmailController;
 use App\Controllers\IdentityController;
+use App\Controllers\InventoryController;
 use App\Controllers\InvoiceController;
 use App\Controllers\MasterController;
 use App\Controllers\OrderController;
 use App\Controllers\ProductController;
 use App\Controllers\SalesController;
 use App\Controllers\ScrapController;
+use App\Controllers\SiteSettingsController;
 use App\Core\Middleware\AuthMiddleware;
 use App\Core\Middleware\CasbinMiddleware;
 use App\Core\Middleware\CorsMiddleware;
@@ -87,8 +89,14 @@ $router->post('/api/auth/login', [AuthController::class, 'login']);
 // --- Protected Routes (Require JWT Auth + Casbin RBAC) ---
 $authAndRbac = [AuthMiddleware::class, CasbinMiddleware::class];
 
+// Public Site Branding & Currency Settings (consumed on Login & App Shell)
+$router->get('/api/site-settings', [SiteSettingsController::class, 'show']);
+
 // Auth profile
 $router->get('/api/auth/me', [AuthController::class, 'me'], [AuthMiddleware::class]);
+
+// Superadmin: Update Site & System Settings (Admin / Executive / L3 only)
+$router->put('/api/site-settings', [SiteSettingsController::class, 'update'], $authAndRbac);
 
 // Identity, Roles & Access Control (SS6)
 $router->get('/api/identity/roles', [IdentityController::class, 'getRoles'], $authAndRbac);
@@ -197,6 +205,7 @@ $router->get('/api/dashboard', [DashboardController::class, 'index'], $authAndRb
 // Products
 $router->get('/api/products', [ProductController::class, 'index'], $authAndRbac);
 $router->get('/api/products/{id}', [ProductController::class, 'show'], $authAndRbac);
+$router->get('/api/products/{id}/audit', [ProductController::class, 'auditTimeline'], $authAndRbac);
 $router->post('/api/products', [ProductController::class, 'store'], $authAndRbac);
 $router->put('/api/products/{id}', [ProductController::class, 'update'], $authAndRbac);
 $router->patch('/api/products/{id}/stock', [ProductController::class, 'adjustStock'], $authAndRbac);
@@ -224,5 +233,39 @@ $router->post('/api/invoices/{id}/pay', [InvoiceController::class, 'pay'], $auth
 
 // Audit Logs
 $router->get('/api/audit-logs', [AuditLogController::class, 'index'], $authAndRbac);
+
+// Module 11: Inventory, Warehouse, Dispatch, Logistics & Freight (M5 + FR)
+$router->get('/api/inventory/overview', [InventoryController::class, 'getOverview'], $authAndRbac);
+$router->get('/api/inventory/warehouses', [InventoryController::class, 'getWarehouses'], $authAndRbac);
+$router->post('/api/inventory/warehouses', [InventoryController::class, 'createWarehouse'], $authAndRbac);
+$router->get('/api/inventory/bins', [InventoryController::class, 'getBinStock'], $authAndRbac);
+$router->post('/api/inventory/bins/adjust', [InventoryController::class, 'adjustBinStock'], $authAndRbac);
+$router->get('/api/inventory/requests', [InventoryController::class, 'getStockRequests'], $authAndRbac);
+$router->post('/api/inventory/requests', [InventoryController::class, 'createStockRequest'], $authAndRbac);
+$router->post('/api/inventory/requests/{id}/decide', [InventoryController::class, 'decideStockRequest'], $authAndRbac);
+$router->get('/api/inventory/spares-custody', [InventoryController::class, 'getSparesCustody'], $authAndRbac);
+$router->post('/api/inventory/spares-custody', [InventoryController::class, 'issueSparesToEngineer'], $authAndRbac);
+$router->post('/api/inventory/spares-custody/{id}/settle', [InventoryController::class, 'settleEngineerSpares'], $authAndRbac);
+$router->get('/api/inventory/fat', [InventoryController::class, 'getFatInspections'], $authAndRbac);
+$router->post('/api/inventory/fat/{id}/decide', [InventoryController::class, 'submitFatDecision'], $authAndRbac);
+$router->get('/api/inventory/dispatches', [InventoryController::class, 'getDispatches'], $authAndRbac);
+$router->post('/api/inventory/dispatches', [InventoryController::class, 'createDispatch'], $authAndRbac);
+$router->post('/api/inventory/dispatches/{id}/scan', [InventoryController::class, 'scanSerialAndPack'], $authAndRbac);
+$router->post('/api/inventory/dispatches/{id}/dispatch', [InventoryController::class, 'assignCourierDispatch'], $authAndRbac);
+$router->post('/api/inventory/dispatches/{id}/tracking', [InventoryController::class, 'updateTrackingOrPod'], $authAndRbac);
+$router->get('/api/inventory/rate-cards', [InventoryController::class, 'getRateCards'], $authAndRbac);
+$router->post('/api/inventory/rate-cards', [InventoryController::class, 'saveRateCard'], $authAndRbac);
+$router->get('/api/inventory/freight', [InventoryController::class, 'getFreightLedger'], $authAndRbac);
+$router->post('/api/inventory/freight', [InventoryController::class, 'saveFreightEntry'], $authAndRbac);
+$router->get('/api/inventory/claims', [InventoryController::class, 'getClaims'], $authAndRbac);
+$router->get('/api/inventory/claims/scorecard', [InventoryController::class, 'getCarrierScorecards'], $authAndRbac);
+$router->post('/api/inventory/claims', [InventoryController::class, 'createClaim'], $authAndRbac);
+$router->post('/api/inventory/claims/{id}/write-off', [InventoryController::class, 'cfoWriteOffClaim'], $authAndRbac);
+$router->get('/api/inventory/expenses', [InventoryController::class, 'getExpenses'], $authAndRbac);
+$router->post('/api/inventory/expenses', [InventoryController::class, 'createExpense'], $authAndRbac);
+$router->post('/api/inventory/expenses/{id}/decide', [InventoryController::class, 'decideExpense'], $authAndRbac);
+$router->get('/api/inventory/audit', [InventoryController::class, 'getAuditLedger'], $authAndRbac);
+$router->get('/api/inventory/audit/reconciliation', [InventoryController::class, 'getAuditReconciliation'], $authAndRbac);
+$router->post('/api/inventory/audit/reconcile', [InventoryController::class, 'reconcileAuditVariance'], $authAndRbac);
 
 $router->dispatch($request);

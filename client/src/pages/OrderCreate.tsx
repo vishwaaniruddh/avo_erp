@@ -23,6 +23,7 @@ import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { formatCurrency } from '@/lib/utils'
+import { useSiteSettingsStore } from '@/store/siteSettingsStore'
 import { calculateClientTaxPreview, type OrderItemPreviewInput } from '@/lib/taxPreview'
 import type { Customer, Product } from '@/types'
 
@@ -45,6 +46,8 @@ type OrderFormValues = z.infer<typeof orderCreateSchema>
 export function OrderCreate() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const siteSettings = useSiteSettingsStore((s) => s.settings)
+  const highValueThreshold = Number(siteSettings.high_value_order_threshold ?? 1000)
   const [serverError, setServerError] = useState<string | null>(null)
 
   // Fetch all customers & products for dropdown selection
@@ -393,11 +396,11 @@ export function OrderCreate() {
                 </span>
               </div>
 
-              {preview.estimatedGrandTotal >= 1000 && (
+              {preview.estimatedGrandTotal >= highValueThreshold && (
                 <div className="p-2.5 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-800 flex items-center mt-2">
                   <AlertTriangle className="w-4 h-4 mr-2 shrink-0 text-amber-600" />
                   <span>
-                    High-value order (&ge; $1,000.00): Will automatically enter{' '}
+                    High-value order (&ge; {formatCurrency(highValueThreshold)}): Will automatically enter{' '}
                     <span className="font-semibold">Pending Approval</span> workflow for Manager sign-off.
                   </span>
                 </div>

@@ -4,6 +4,7 @@ namespace App\Controllers;
 
 use App\Core\Request;
 use App\Models\Product;
+use App\Services\InventoryAuditService;
 use App\Services\ProductService;
 use InvalidArgumentException;
 use RuntimeException;
@@ -77,6 +78,13 @@ class ProductController extends BaseController
         $user = $request->getUser();
         $delta = (int) $request->input('delta', 0);
         $reason = (string) $request->input('reason', 'Manual Adjustment');
+        $meta = [
+            'warehouse_id' => $request->input('warehouse_id'),
+            'movement_type' => $request->input('movement_type'),
+            'reference_id' => $request->input('reference_id'),
+            'source_location' => $request->input('source_location'),
+            'destination_location' => $request->input('destination_location'),
+        ];
 
         if ($delta === 0) {
             $this->badRequest('Stock adjustment delta cannot be 0');
@@ -84,12 +92,27 @@ class ProductController extends BaseController
         }
 
         try {
-            $product = ProductService::updateStock($id, $delta, $user, $reason);
+            $product = ProductService::updateStock($id, $delta, $user, $reason, $meta);
             $this->ok($product, 'Product stock updated successfully');
         } catch (RuntimeException $e) {
+            if ((int) $e->getCode() === 403) {
+                $this->forbidden($e->getMessage());
+                return;
+            }
             $this->notFound($e->getMessage());
         } catch (InvalidArgumentException $e) {
             $this->unprocessable($e->getMessage());
+        }
+    }
+
+    public function auditTimeline(Request $request): void
+    {
+        $id = (int) $request->param('id');
+        try {
+            $timeline = InventoryAuditService::getProductTimeline($id, $request->getUser() ?? []);
+            $this->ok($timeline, 'Product stock audit timeline fetched');
+        } catch (RuntimeException $e) {
+            $this->notFound($e->getMessage());
         }
     }
 

@@ -672,6 +672,284 @@ CREATE TABLE IF NOT EXISTS user_data_scopes (
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at {$timeUpdated}
 );
+
+-- Module 11: Inventory, Warehouse, Dispatch & Freight (M5 + FR)
+CREATE TABLE IF NOT EXISTS warehouses (
+    id {$pk},
+    code VARCHAR(30) NOT NULL UNIQUE,
+    name VARCHAR(150) NOT NULL,
+    hub_type VARCHAR(40) NOT NULL DEFAULT 'Regional_Hub',
+    zone_id INT NULL,
+    state_id INT NULL,
+    city_id INT NULL,
+    pincode VARCHAR(10) NULL,
+    address TEXT NULL,
+    manager_user_id INT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'active',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at {$timeUpdated}
+);
+
+CREATE TABLE IF NOT EXISTS inventory_bin_stock (
+    id {$pk},
+    warehouse_id INT NOT NULL,
+    product_id INT NOT NULL,
+    bin_type VARCHAR(30) NOT NULL DEFAULT 'GOOD_STOCK',
+    quantity INT NOT NULL DEFAULT 0,
+    reserved_quantity INT NOT NULL DEFAULT 0,
+    reorder_level INT NOT NULL DEFAULT 5,
+    weight_kg DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
+    remarks VARCHAR(255) NULL,
+    updated_by_id INT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at {$timeUpdated}
+);
+
+CREATE TABLE IF NOT EXISTS inventory_stock_requests (
+    id {$pk},
+    request_number VARCHAR(40) NOT NULL UNIQUE,
+    warehouse_id INT NOT NULL,
+    product_id INT NOT NULL,
+    from_bin VARCHAR(30) NOT NULL,
+    to_bin VARCHAR(30) NULL,
+    request_type VARCHAR(30) NOT NULL DEFAULT 'DISCREPANCY',
+    quantity_delta INT NOT NULL,
+    reason TEXT NOT NULL,
+    status VARCHAR(30) NOT NULL DEFAULT 'Pending',
+    requested_by_id INT NOT NULL,
+    requested_by_name VARCHAR(100) NOT NULL,
+    approved_by_id INT NULL,
+    approved_by_name VARCHAR(100) NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at {$timeUpdated}
+);
+
+CREATE TABLE IF NOT EXISTS engineer_spares_custody (
+    id {$pk},
+    custody_number VARCHAR(40) NOT NULL UNIQUE,
+    warehouse_id INT NOT NULL,
+    product_id INT NOT NULL,
+    engineer_id INT NOT NULL,
+    engineer_name VARCHAR(100) NOT NULL,
+    ticket_ref VARCHAR(60) NULL,
+    issued_qty INT NOT NULL DEFAULT 1,
+    consumed_qty INT NOT NULL DEFAULT 0,
+    returned_good_qty INT NOT NULL DEFAULT 0,
+    returned_repair_qty INT NOT NULL DEFAULT 0,
+    status VARCHAR(30) NOT NULL DEFAULT 'Issued',
+    issued_by_id INT NULL,
+    notes TEXT NULL,
+    issued_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at {$timeUpdated}
+);
+
+CREATE TABLE IF NOT EXISTS warehouse_fat_inspections (
+    id {$pk},
+    fat_number VARCHAR(40) NOT NULL UNIQUE,
+    dispatch_id INT NULL,
+    order_id INT NULL,
+    warehouse_id INT NOT NULL,
+    product_id INT NULL,
+    equipment_category VARCHAR(30) NOT NULL DEFAULT 'IN_HOUSE',
+    serial_number VARCHAR(100) NULL,
+    sampling_policy VARCHAR(40) NOT NULL DEFAULT '100_MANDATORY',
+    sample_selected INT NOT NULL DEFAULT 1,
+    thd_pct DECIMAL(5, 2) NULL,
+    load_voltage VARCHAR(50) NULL,
+    discharge_test_notes TEXT NULL,
+    certificate_ref VARCHAR(150) NULL,
+    status VARCHAR(30) NOT NULL DEFAULT 'Pending',
+    inspected_by_id INT NULL,
+    inspected_by_name VARCHAR(100) NULL,
+    inspected_at DATETIME NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at {$timeUpdated}
+);
+
+CREATE TABLE IF NOT EXISTS warehouse_dispatches (
+    id {$pk},
+    dispatch_number VARCHAR(40) NOT NULL UNIQUE,
+    order_id INT NULL,
+    order_number VARCHAR(50) NULL,
+    invoice_number VARCHAR(50) NULL,
+    tally_voucher_ref VARCHAR(60) NULL,
+    source_system VARCHAR(20) NOT NULL DEFAULT 'ERP_SO',
+    warehouse_id INT NOT NULL,
+    customer_id INT NULL,
+    customer_name VARCHAR(150) NOT NULL,
+    destination_city VARCHAR(100) NULL,
+    destination_state VARCHAR(100) NULL,
+    destination_zone_id INT NULL,
+    equipment_category VARCHAR(30) NOT NULL DEFAULT 'IN_HOUSE',
+    credit_hold_days INT NOT NULL DEFAULT 0,
+    so_created_date DATE NULL,
+    net_so_aging_days INT NOT NULL DEFAULT 0,
+    fat_status VARCHAR(30) NOT NULL DEFAULT 'Pending',
+    fat_certificate_ref VARCHAR(150) NULL,
+    serial_number VARCHAR(100) NULL,
+    scan_mode VARCHAR(20) NOT NULL DEFAULT 'SCAN',
+    manual_entry_flag INT NOT NULL DEFAULT 0,
+    dc_number VARCHAR(50) NULL,
+    courier_id INT NULL,
+    courier_name VARCHAR(120) NULL,
+    docket_lr_number VARCHAR(80) NULL,
+    vehicle_number VARCHAR(40) NULL,
+    staging_dock VARCHAR(40) NULL,
+    etd_date DATE NULL,
+    eta_date DATE NULL,
+    pod_file_ref VARCHAR(200) NULL,
+    pod_uploaded_at DATETIME NULL,
+    tracking_events_json TEXT NULL,
+    status VARCHAR(30) NOT NULL DEFAULT 'Ready_For_FAT',
+    dispatched_at DATETIME NULL,
+    delivered_at DATETIME NULL,
+    created_by_id INT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at {$timeUpdated}
+);
+
+CREATE TABLE IF NOT EXISTS freight_rate_cards (
+    id {$pk},
+    courier_id INT NULL,
+    courier_name VARCHAR(120) NOT NULL,
+    origin_warehouse_id INT NOT NULL,
+    origin_name VARCHAR(100) NOT NULL,
+    destination_zone_id INT NULL,
+    destination_zone_name VARCHAR(80) NOT NULL,
+    base_weight_kg DECIMAL(10, 2) NOT NULL DEFAULT 50.00,
+    base_rate_inr DECIMAL(12, 2) NOT NULL DEFAULT 1500.00,
+    per_kg_rate_inr DECIMAL(10, 2) NOT NULL DEFAULT 12.00,
+    volumetric_divisor INT NOT NULL DEFAULT 5000,
+    sla_days INT NOT NULL DEFAULT 5,
+    status VARCHAR(20) NOT NULL DEFAULT 'active',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at {$timeUpdated}
+);
+
+CREATE TABLE IF NOT EXISTS freight_ledger (
+    id {$pk},
+    lr_number VARCHAR(80) NOT NULL UNIQUE,
+    dispatch_id INT NULL,
+    courier_id INT NULL,
+    courier_name VARCHAR(120) NOT NULL,
+    transport_mode VARCHAR(30) NOT NULL DEFAULT 'Courier_Contract',
+    origin_warehouse_id INT NULL,
+    destination_zone_id INT NULL,
+    chargeable_weight_kg DECIMAL(10, 2) NOT NULL DEFAULT 50.00,
+    expected_cost_inr DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+    billed_amount_inr DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+    variance_inr DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+    allocation_method VARCHAR(20) NOT NULL DEFAULT 'EQUAL',
+    linked_invoices_json TEXT NULL,
+    recon_status VARCHAR(30) NOT NULL DEFAULT 'Pending_Bill',
+    debit_note_ref VARCHAR(50) NULL,
+    days_open INT NOT NULL DEFAULT 0,
+    notes TEXT NULL,
+    created_by_id INT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at {$timeUpdated}
+);
+
+CREATE TABLE IF NOT EXISTS transit_loss_claims (
+    id {$pk},
+    claim_number VARCHAR(40) NOT NULL UNIQUE,
+    lr_number VARCHAR(80) NOT NULL,
+    dispatch_id INT NULL,
+    invoice_number VARCHAR(50) NULL,
+    courier_id INT NULL,
+    transporter_name VARCHAR(120) NOT NULL,
+    damaged_equipment VARCHAR(200) NOT NULL,
+    claim_value_inr DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+    recovered_amount_inr DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+    shortfall_inr DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+    claim_date DATE NOT NULL,
+    recovery_days INT NOT NULL DEFAULT 0,
+    surveyor_notes TEXT NULL,
+    status VARCHAR(30) NOT NULL DEFAULT 'Filed',
+    cfo_approved_by_id INT NULL,
+    cfo_approved_by_name VARCHAR(100) NULL,
+    cfo_justification TEXT NULL,
+    cfo_signed_hash VARCHAR(64) NULL,
+    cfo_signed_at DATETIME NULL,
+    created_by_id INT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at {$timeUpdated}
+);
+
+CREATE TABLE IF NOT EXISTS warehouse_expenses (
+    id {$pk},
+    expense_number VARCHAR(40) NOT NULL UNIQUE,
+    warehouse_id INT NOT NULL,
+    expense_type VARCHAR(40) NOT NULL DEFAULT 'Delivery_Expense',
+    linked_ref VARCHAR(60) NULL,
+    description VARCHAR(255) NOT NULL,
+    amount_inr DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+    status VARCHAR(30) NOT NULL DEFAULT 'Submitted',
+    submitted_by_id INT NOT NULL,
+    submitted_by_name VARCHAR(100) NOT NULL,
+    approved_by_id INT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at {$timeUpdated}
+);
+
+CREATE TABLE IF NOT EXISTS site_settings (
+    id {$pk},
+    site_title VARCHAR(150) NOT NULL DEFAULT 'AVO ERP',
+    site_tagline VARCHAR(150) NOT NULL DEFAULT 'Enterprise Core',
+    app_version VARCHAR(30) NOT NULL DEFAULT 'v2.0',
+    company_name VARCHAR(180) NOT NULL DEFAULT 'AVO Electro Power',
+    company_email VARCHAR(150) NULL,
+    company_phone VARCHAR(40) NULL,
+    company_address TEXT NULL,
+    tax_id_label VARCHAR(30) NOT NULL DEFAULT 'GSTIN',
+    tax_id_value VARCHAR(80) NULL,
+    currency_code VARCHAR(10) NOT NULL DEFAULT 'INR',
+    currency_symbol VARCHAR(10) NOT NULL DEFAULT '₹',
+    currency_locale VARCHAR(20) NOT NULL DEFAULT 'en-IN',
+    date_format VARCHAR(30) NOT NULL DEFAULT 'dd MMM yyyy',
+    timezone VARCHAR(60) NOT NULL DEFAULT 'Asia/Kolkata',
+    fiscal_year_start_month INT NOT NULL DEFAULT 4,
+    default_tax_rate DECIMAL(5, 2) NOT NULL DEFAULT 18.00,
+    high_value_order_threshold DECIMAL(14, 2) NOT NULL DEFAULT 1000.00,
+    support_email VARCHAR(150) NULL,
+    footer_text VARCHAR(255) NULL,
+    updated_by_id INT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at {$timeUpdated}
+);
+
+CREATE TABLE IF NOT EXISTS inventory_stock_movements (
+    id {$pk},
+    movement_number VARCHAR(40) NOT NULL UNIQUE,
+    product_id INT NOT NULL,
+    product_sku VARCHAR(60) NOT NULL,
+    product_name VARCHAR(200) NOT NULL,
+    warehouse_id INT NULL,
+    warehouse_name VARCHAR(150) NULL,
+    movement_type VARCHAR(50) NOT NULL,
+    direction VARCHAR(15) NOT NULL,
+    moved_qty INT NOT NULL DEFAULT 0,
+    quantity_delta INT NOT NULL DEFAULT 0,
+    stock_before INT NOT NULL DEFAULT 0,
+    stock_after INT NOT NULL DEFAULT 0,
+    bin_before INT NULL,
+    bin_after INT NULL,
+    source_location VARCHAR(160) NOT NULL,
+    destination_location VARCHAR(160) NOT NULL,
+    source_bin VARCHAR(30) NULL,
+    destination_bin VARCHAR(30) NULL,
+    reference_type VARCHAR(50) NULL,
+    reference_id VARCHAR(60) NULL,
+    reason TEXT NOT NULL,
+    unit_cost_snapshot DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+    total_value_impact DECIMAL(14, 2) NOT NULL DEFAULT 0.00,
+    performed_by_id INT NULL,
+    performed_by_name VARCHAR(100) NOT NULL DEFAULT 'System',
+    performed_by_role VARCHAR(50) NOT NULL DEFAULT 'system',
+    ip_address VARCHAR(50) DEFAULT '127.0.0.1',
+    backfill_key VARCHAR(120) NULL UNIQUE,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
 SQL;
 
         // Split by statement and execute safely
@@ -753,5 +1031,19 @@ SQL;
         self::ensureIndex($pdo, $driver, 'user_data_scopes', 'idx_uds_zone', 'zone_id');
         self::ensureIndex($pdo, $driver, 'user_data_scopes', 'idx_uds_state', 'state_id');
         self::ensureIndex($pdo, $driver, 'user_data_scopes', 'idx_uds_city', 'city_id');
+
+        // Inventory & Logistics module indexes
+        self::ensureIndex($pdo, $driver, 'inventory_bin_stock', 'idx_ibs_wh_prod_bin', 'warehouse_id, product_id, bin_type');
+        self::ensureIndex($pdo, $driver, 'inventory_stock_requests', 'idx_isr_status_wh', 'status, warehouse_id');
+        self::ensureIndex($pdo, $driver, 'engineer_spares_custody', 'idx_esc_eng_status', 'engineer_id, status');
+        self::ensureIndex($pdo, $driver, 'warehouse_fat_inspections', 'idx_wfi_dispatch_status', 'dispatch_id, status');
+        self::ensureIndex($pdo, $driver, 'warehouse_dispatches', 'idx_wd_status_wh', 'status, warehouse_id');
+        self::ensureIndex($pdo, $driver, 'freight_ledger', 'idx_fl_recon_courier', 'recon_status, courier_id');
+        self::ensureIndex($pdo, $driver, 'transit_loss_claims', 'idx_tlc_courier_status', 'courier_id, status');
+        self::ensureIndex($pdo, $driver, 'warehouse_expenses', 'idx_we_wh_status', 'warehouse_id, status');
+        self::ensureIndex($pdo, $driver, 'inventory_stock_movements', 'idx_ism_prod_created', 'product_id, created_at');
+        self::ensureIndex($pdo, $driver, 'inventory_stock_movements', 'idx_ism_wh_created', 'warehouse_id, created_at');
+        self::ensureIndex($pdo, $driver, 'inventory_stock_movements', 'idx_ism_type_dir', 'movement_type, direction');
+        self::ensureIndex($pdo, $driver, 'inventory_stock_movements', 'idx_ism_ref', 'reference_type, reference_id');
     }
 }

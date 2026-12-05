@@ -16,6 +16,7 @@ import {
 } from 'lucide-react'
 import { salesApi, productApi } from '@/api/services'
 import { useAuthStore } from '@/store/authStore'
+import { useSiteSettingsStore } from '@/store/siteSettingsStore'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -60,6 +61,10 @@ export function CreateQuotationPage() {
   const [searchParams] = useSearchParams()
   const queryClient = useQueryClient()
   const { user: currentUser, canCreateSalesQuotes } = useAuthStore()
+  const siteSettings = useSiteSettingsStore((s) => s.settings)
+  const sym = siteSettings.currency_symbol || '₹'
+  const loc = siteSettings.currency_locale || 'en-IN'
+  const currCode = siteSettings.currency_code || 'INR'
 
   const isEditMode = Boolean(id)
   const quoteId = id ? Number(id) : undefined
@@ -745,12 +750,12 @@ export function CreateQuotationPage() {
                 <TableHead className="w-36 font-semibold text-zinc-600 text-[11px]">Item Model (SKU)</TableHead>
                 <TableHead className="w-20 text-center font-semibold text-zinc-600 text-[11px]">Qty *</TableHead>
                 <TableHead className="w-44 font-semibold text-zinc-600 text-[11px]">Base Warranty</TableHead>
-                <TableHead className="w-32 text-right font-semibold text-zinc-900 text-[11px]">Price (₹) *</TableHead>
+                <TableHead className="w-32 text-right font-semibold text-zinc-900 text-[11px]">Price ({sym}) *</TableHead>
                 <TableHead className="w-44 font-semibold text-zinc-600 text-[11px]">Extended Warranty</TableHead>
                 <TableHead className="w-32 text-right font-semibold text-zinc-900 text-[11px]">
-                  Ext. Warranty Price (₹)
+                  Ext. Warranty Price ({sym})
                 </TableHead>
-                <TableHead className="w-36 text-right font-semibold text-zinc-900 text-[11px]">Line Total (₹)</TableHead>
+                <TableHead className="w-36 text-right font-semibold text-zinc-900 text-[11px]">Line Total ({sym})</TableHead>
                 <TableHead className="w-16 text-center font-semibold text-zinc-600 text-[11px]">Actions</TableHead>
               </TableRow>
             </TableHeader>
@@ -867,7 +872,7 @@ export function CreateQuotationPage() {
 
                     {/* Line Total */}
                     <TableCell className="text-right font-mono font-bold text-xs text-zinc-900 py-2">
-                      ₹{lineTotal.toLocaleString('en-IN')}
+                      {sym}{lineTotal.toLocaleString(loc)}
                     </TableCell>
 
                     {/* Actions */}
@@ -905,7 +910,7 @@ export function CreateQuotationPage() {
             {items.length} {items.length === 1 ? 'item' : 'items'} configured
           </div>
           <div className="font-semibold text-zinc-900">
-            Equipment Total: <span className="font-mono text-sm ml-1">₹{equipmentSubtotal.toLocaleString('en-IN')}</span>
+            Equipment Total: <span className="font-mono text-sm ml-1">{sym}{equipmentSubtotal.toLocaleString(loc)}</span>
           </div>
         </div>
       </Card>
@@ -920,7 +925,7 @@ export function CreateQuotationPage() {
             </h2>
           </div>
           <span className="text-[11px] font-mono font-medium text-zinc-600">
-            Services Total: <strong className="text-zinc-900">₹{servicesSubtotal.toLocaleString('en-IN')}</strong>
+            Services Total: <strong className="text-zinc-900">{sym}{servicesSubtotal.toLocaleString(loc)}</strong>
           </span>
         </div>
 
@@ -961,7 +966,7 @@ export function CreateQuotationPage() {
                     />
                   </div>
                   <div>
-                    <Label className="text-[11px] text-zinc-600 block mb-1">Service Charges (₹)</Label>
+                    <Label className="text-[11px] text-zinc-600 block mb-1">Service Charges ({sym})</Label>
                     <Input
                       type="number"
                       value={installationPrice || ''}
@@ -1017,7 +1022,7 @@ export function CreateQuotationPage() {
                     </select>
                   </div>
                   <div>
-                    <Label className="text-[11px] text-zinc-600 block mb-1">AMC Contract Value (₹)</Label>
+                    <Label className="text-[11px] text-zinc-600 block mb-1">AMC Contract Value ({sym})</Label>
                     <Input
                       type="number"
                       value={amcPrice || ''}
@@ -1086,28 +1091,28 @@ export function CreateQuotationPage() {
             <h2 className="text-xs font-bold text-zinc-900 uppercase tracking-wide">
               5. Commercial Economics & Grand Total
             </h2>
-            <span className="text-[10px] font-mono text-zinc-500">Amounts in INR (₹)</span>
+            <span className="text-[10px] font-mono text-zinc-500">Amounts in {currCode} ({sym})</span>
           </div>
 
           <CardContent className="p-4 space-y-3 text-xs">
             <div className="flex justify-between items-center py-1">
               <span className="text-zinc-600 font-medium">Equipment Items Subtotal:</span>
               <span className="font-mono font-bold text-zinc-900 text-sm">
-                ₹{equipmentSubtotal.toLocaleString('en-IN')}
+                {sym}{equipmentSubtotal.toLocaleString(loc)}
               </span>
             </div>
 
             <div className="flex justify-between items-center py-1 border-t border-zinc-100">
               <span className="text-zinc-600 font-medium">Installation & Services Subtotal:</span>
               <span className="font-mono font-semibold text-zinc-700 text-sm">
-                ₹{servicesSubtotal.toLocaleString('en-IN')}
+                {sym}{servicesSubtotal.toLocaleString(loc)}
               </span>
             </div>
 
             <div className="flex justify-between items-center py-1 border-t border-zinc-100 bg-zinc-50 px-2 rounded">
               <span className="text-zinc-800 font-semibold">Gross Commercial Subtotal:</span>
               <span className="font-mono font-bold text-zinc-900 text-sm">
-                ₹{grossSubtotal.toLocaleString('en-IN')}
+                {sym}{grossSubtotal.toLocaleString(loc)}
               </span>
             </div>
 
@@ -1138,8 +1143,8 @@ export function CreateQuotationPage() {
                     <Sparkles className="w-3 h-3 text-emerald-600" />
                     <span>
                       {resolvedDiscount.isPercent
-                        ? `${resolvedDiscount.percentValue}% of ₹${grossSubtotal.toLocaleString('en-IN')} = -₹${resolvedDiscount.amount.toLocaleString('en-IN')}`
-                        : `Flat deduction: -₹${resolvedDiscount.amount.toLocaleString('en-IN')}`}
+                        ? `${resolvedDiscount.percentValue}% of ${sym}${grossSubtotal.toLocaleString(loc)} = -${sym}${resolvedDiscount.amount.toLocaleString(loc)}`
+                        : `Flat deduction: -${sym}${resolvedDiscount.amount.toLocaleString(loc)}`}
                     </span>
                   </div>
                 ) : (
@@ -1151,19 +1156,19 @@ export function CreateQuotationPage() {
             <div className="flex justify-between items-center py-1 border-t border-zinc-100">
               <span className="text-zinc-800 font-semibold">Net Quoted Value (Excl. Taxes):</span>
               <span className="font-mono font-bold text-zinc-900 text-sm">
-                ₹{finalQuoteAmount.toLocaleString('en-IN')}
+                {sym}{finalQuoteAmount.toLocaleString(loc)}
               </span>
             </div>
 
             <div className="flex justify-between items-center py-1 border-t border-zinc-100 text-zinc-500 text-[11px]">
-              <span>Estimated GST (18% Standard):</span>
-              <span className="font-mono font-medium">₹{estimatedGst18.toLocaleString('en-IN')}</span>
+              <span>Estimated Tax ({siteSettings.default_tax_rate ?? 18}% Standard):</span>
+              <span className="font-mono font-medium">{sym}{estimatedGst18.toLocaleString(loc)}</span>
             </div>
 
             <div className="flex justify-between items-center p-3 rounded-md bg-zinc-900 text-white font-bold mt-2">
-              <span className="text-xs uppercase tracking-wider">Grand Total (Incl. GST):</span>
+              <span className="text-xs uppercase tracking-wider">Grand Total (Incl. Tax):</span>
               <span className="font-mono text-base">
-                ₹{grandTotalWithGst.toLocaleString('en-IN')}
+                {sym}{grandTotalWithGst.toLocaleString(loc)}
               </span>
             </div>
           </CardContent>
@@ -1198,19 +1203,19 @@ export function CreateQuotationPage() {
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs font-mono">
             <div className="p-2.5 rounded bg-zinc-50 border border-zinc-200">
               <span className="text-zinc-500 text-[10px] block uppercase">Gross Subtotal</span>
-              <span className="font-bold text-zinc-900 text-sm">₹{grossSubtotal.toLocaleString('en-IN')}</span>
+              <span className="font-bold text-zinc-900 text-sm">{sym}{grossSubtotal.toLocaleString(loc)}</span>
             </div>
 
             <div className="p-2.5 rounded bg-zinc-50 border border-zinc-200">
               <span className="text-zinc-500 text-[10px] block uppercase">Final Net Quote</span>
               <span className={`font-bold text-sm ${isBelowMsp ? 'text-amber-800' : 'text-zinc-900'}`}>
-                ₹{finalQuoteAmount.toLocaleString('en-IN')}
+                {sym}{finalQuoteAmount.toLocaleString(loc)}
               </span>
             </div>
 
             <div className="p-2.5 rounded bg-zinc-50 border border-zinc-200">
               <span className="text-zinc-500 text-[10px] block uppercase">Total Floor MSP</span>
-              <span className="font-bold text-zinc-700 text-sm">₹{totalMspFloor.toLocaleString('en-IN')}</span>
+              <span className="font-bold text-zinc-700 text-sm">{sym}{totalMspFloor.toLocaleString(loc)}</span>
             </div>
 
             <div className="p-2.5 rounded bg-zinc-50 border border-zinc-200">
@@ -1225,9 +1230,9 @@ export function CreateQuotationPage() {
                 <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                 <div>
                   <span className="font-bold">Quotation Below Floor MSP: </span>
-                  Net quote of ₹{finalQuoteAmount.toLocaleString('en-IN')} is ₹
-                  {mspShortfall.toLocaleString('en-IN')} below the mandatory Minimum Selling Price of ₹
-                  {totalMspFloor.toLocaleString('en-IN')}.
+                  Net quote of {sym}{finalQuoteAmount.toLocaleString(loc)} is {sym}
+                  {mspShortfall.toLocaleString(loc)} below the mandatory Minimum Selling Price of {sym}
+                  {totalMspFloor.toLocaleString(loc)}.
                   <span className="block text-[11px] text-amber-800 mt-0.5">
                     This quotation will be routed to the VP / Commercial Director (Level 3) for formal authorization before dispatch.
                   </span>
@@ -1267,24 +1272,24 @@ export function CreateQuotationPage() {
           </div>
           <div>
             <span className="text-zinc-500 block text-[10px]">SUBTOTAL</span>
-            <span className="font-bold text-zinc-900">₹{grossSubtotal.toLocaleString('en-IN')}</span>
+            <span className="font-bold text-zinc-900">{sym}{grossSubtotal.toLocaleString(loc)}</span>
           </div>
           <div>
             <span className="text-zinc-500 block text-[10px]">DISCOUNT</span>
             <span className="font-bold text-emerald-700">
-              {resolvedDiscount.amount > 0 ? `-₹${resolvedDiscount.amount.toLocaleString('en-IN')}` : '₹0'}
+              {resolvedDiscount.amount > 0 ? `-${sym}${resolvedDiscount.amount.toLocaleString(loc)}` : `${sym}0`}
             </span>
           </div>
           <div>
             <span className="text-zinc-500 block text-[10px]">FINAL NET QUOTE</span>
             <span className={`font-bold ${isBelowMsp ? 'text-amber-700' : 'text-zinc-900'}`}>
-              ₹{finalQuoteAmount.toLocaleString('en-IN')}
+              {sym}{finalQuoteAmount.toLocaleString(loc)}
             </span>
           </div>
           <div>
-            <span className="text-zinc-500 block text-[10px]">INCL. 18% GST</span>
+            <span className="text-zinc-500 block text-[10px]">INCL. TAX</span>
             <span className="font-bold text-zinc-900 text-sm">
-              ₹{grandTotalWithGst.toLocaleString('en-IN')}
+              {sym}{grandTotalWithGst.toLocaleString(loc)}
             </span>
           </div>
         </div>
@@ -1308,8 +1313,8 @@ export function CreateQuotationPage() {
             {saveMutation.isPending
               ? 'Saving Quotation...'
               : isEditMode
-              ? `Update Quotation (₹${finalQuoteAmount.toLocaleString('en-IN')})`
-              : `Generate Quotation (₹${finalQuoteAmount.toLocaleString('en-IN')})`}
+              ? `Update Quotation (${sym}${finalQuoteAmount.toLocaleString(loc)})`
+              : `Generate Quotation (${sym}${finalQuoteAmount.toLocaleString(loc)})`}
           </Button>
         </div>
       </div>

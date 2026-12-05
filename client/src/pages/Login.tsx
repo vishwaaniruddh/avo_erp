@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { authApi } from '@/api/services'
 import { useAuthStore } from '@/store/authStore'
+import { useSiteSettingsStore } from '@/store/siteSettingsStore'
 
 const loginSchema = z.object({
   email: z.string().email('Please enter a valid email address'),
@@ -21,8 +22,13 @@ type LoginFormValues = z.infer<typeof loginSchema>
 export function Login() {
   const navigate = useNavigate()
   const { setAuth } = useAuthStore()
+  const { settings: siteSettings, loadSettings } = useSiteSettingsStore()
   const [serverError, setServerError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+
+  useEffect(() => {
+    loadSettings()
+  }, [loadSettings])
 
   const {
     register,
@@ -71,9 +77,9 @@ export function Login() {
             <ShieldCheck className="w-5 h-5 text-zinc-100" />
           </div>
           <h1 className="text-lg font-bold text-white tracking-tight">
-            AVO ERP
+            {siteSettings.site_title || 'AVO ERP'}
           </h1>
-          <p className="text-xs text-zinc-400 mt-0.5">User & Access Management</p>
+          <p className="text-xs text-zinc-400 mt-0.5">{siteSettings.site_tagline || 'Enterprise Core'}</p>
         </div>
 
         <Card className="border-zinc-800 bg-white text-zinc-950 shadow-xl">

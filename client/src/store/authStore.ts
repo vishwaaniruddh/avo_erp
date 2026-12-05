@@ -17,6 +17,8 @@ interface AuthState {
   canAccessSuperadmin: () => boolean
   canAccessSales: () => boolean
   canCreateSalesQuotes: () => boolean
+  canAccessInventory: () => boolean
+  canCfoWriteOffClaims: () => boolean
 }
 
 const savedUser = localStorage.getItem('avo_user')
@@ -117,5 +119,33 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     if (!user) return false
     if (user.role === 'admin') return true
     return ['Sales', 'Executive', 'Admin'].includes(user.role_type)
+  },
+
+  canAccessInventory: () => {
+    const { user } = get()
+    if (!user) return false
+    if (user.role === 'admin') return true
+    return [
+      'Operations/Warehouse',
+      'Executive',
+      'Admin',
+      'Finance',
+      'Service Field',
+      'Service Desk',
+      'Repair',
+      'Project',
+      'Sales',
+    ].includes(user.role_type)
+  },
+
+  canCfoWriteOffClaims: () => {
+    const { user } = get()
+    if (!user) return false
+    return (
+      user.role === 'admin' ||
+      user.role_type === 'Executive' ||
+      user.role_type === 'Admin' ||
+      (user.role_type === 'Finance' && user.level === 'L3')
+    )
   },
 }))

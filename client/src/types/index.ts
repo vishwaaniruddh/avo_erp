@@ -651,3 +651,381 @@ export interface PincodeLookupResult {
   }) | null
   post_offices: PostOfficeMaster[]
 }
+
+// =========================================================================
+// Module 11: Inventory, Warehouse, Dispatch, Logistics & Freight (M5 + FR)
+// =========================================================================
+
+export type StockBinType = 'GOOD_STOCK' | 'NEED_TO_REPAIR' | 'SCRAP_STOCK' | 'STANDBY_BUFFER'
+export type EquipmentFatCategory = 'IN_HOUSE' | 'BATTERY' | 'THIRD_PARTY' | 'SPARES'
+
+export interface InventoryOverview {
+  warehouses_count: number
+  bin_totals: Record<StockBinType, number>
+  pending_stock_requests: number
+  open_engineer_spares: number
+  fat_pending_blocks: number
+  fat_cleared_count: number
+  manual_scan_alerts: number
+  in_transit_dispatches: number
+  delayed_sla_alerts: number
+  freight_exception_count: number
+  freight_overbilled_inr: number
+  claims_shortfall_inr: number
+  pending_expenses_count: number
+}
+
+export interface WarehouseHub {
+  id: number
+  code: string
+  name: string
+  hub_type: string
+  zone_id?: number | null
+  state_id?: number | null
+  city_id?: number | null
+  pincode?: string | null
+  address?: string | null
+  zone_name?: string | null
+  state_name?: string | null
+  city_name?: string | null
+  manager_name?: string | null
+  status: string
+}
+
+export interface InventoryBinStock {
+  id: number
+  warehouse_id: number
+  warehouse_code?: string
+  warehouse_name?: string
+  product_id: number
+  sku: string
+  product_name: string
+  category?: string
+  unit?: string
+  selling_price?: number
+  bin_type: StockBinType
+  quantity: number
+  reserved_quantity: number
+  reorder_level: number
+  weight_kg: number
+  remarks?: string | null
+  updated_at?: string
+}
+
+export interface InventoryStockRequest {
+  id: number
+  request_number: string
+  warehouse_id: number
+  warehouse_name?: string
+  product_id: number
+  sku?: string
+  product_name?: string
+  from_bin: StockBinType
+  to_bin?: StockBinType | null
+  request_type: string
+  quantity_delta: number
+  reason: string
+  status: 'Pending' | 'Approved' | 'Rejected'
+  requested_by_name: string
+  approved_by_name?: string | null
+  created_at: string
+}
+
+export interface EngineerSparesCustody {
+  id: number
+  custody_number: string
+  warehouse_id: number
+  warehouse_name?: string
+  product_id: number
+  sku?: string
+  product_name?: string
+  engineer_id: number
+  engineer_name: string
+  ticket_ref?: string | null
+  issued_qty: number
+  consumed_qty: number
+  returned_good_qty: number
+  returned_repair_qty: number
+  balance_qty: number
+  status: 'Issued' | 'Partially_Settled' | 'Closed'
+  notes?: string | null
+  issued_at: string
+}
+
+export interface WarehouseFatInspection {
+  id: number
+  fat_number: string
+  dispatch_id?: number | null
+  dispatch_number?: string | null
+  invoice_number?: string | null
+  customer_name?: string | null
+  warehouse_id: number
+  warehouse_name?: string
+  product_id?: number | null
+  sku?: string | null
+  product_name?: string | null
+  equipment_category: EquipmentFatCategory
+  serial_number?: string | null
+  sampling_policy: string
+  sample_selected: number
+  thd_pct?: number | null
+  load_voltage?: string | null
+  discharge_test_notes?: string | null
+  certificate_ref?: string | null
+  status: 'Pending' | 'Cleared' | 'Failed_Repair_Bin' | 'Exempt_Sample'
+  inspected_by_name?: string | null
+  inspected_at?: string | null
+}
+
+export interface TrackingMilestone {
+  ts: string
+  status: string
+  location: string
+  note?: string
+}
+
+export interface WarehouseDispatch {
+  id: number
+  dispatch_number: string
+  order_id?: number | null
+  order_number?: string | null
+  invoice_number?: string | null
+  tally_voucher_ref?: string | null
+  source_system: string
+  warehouse_id: number
+  warehouse_code?: string
+  warehouse_name?: string
+  customer_id?: number | null
+  customer_name: string
+  destination_city?: string | null
+  destination_state?: string | null
+  destination_zone_id?: number | null
+  destination_zone_name?: string | null
+  equipment_category: EquipmentFatCategory
+  credit_hold_days: number
+  so_created_date?: string | null
+  net_so_aging_days: number
+  fat_status: 'Pending' | 'Cleared' | 'Failed' | 'Sample_Exempt'
+  fat_certificate_ref?: string | null
+  serial_number?: string | null
+  scan_mode: 'SCAN' | 'MOBILE' | 'MANUAL'
+  manual_entry_flag: number
+  dc_number?: string | null
+  courier_id?: number | null
+  courier_name?: string | null
+  docket_lr_number?: string | null
+  vehicle_number?: string | null
+  staging_dock?: string | null
+  etd_date?: string | null
+  eta_date?: string | null
+  pod_file_ref?: string | null
+  pod_uploaded_at?: string | null
+  tracking_events_json?: string | null
+  status: string
+  dispatched_at?: string | null
+  delivered_at?: string | null
+}
+
+export interface FreightRateCard {
+  id: number
+  courier_id?: number | null
+  courier_name: string
+  origin_warehouse_id: number
+  origin_name: string
+  destination_zone_id?: number | null
+  destination_zone_name: string
+  base_weight_kg: number
+  base_rate_inr: number
+  per_kg_rate_inr: number
+  volumetric_divisor: number
+  sla_days: number
+  status: string
+}
+
+export interface LinkedFreightInvoice {
+  invoice_number: string
+  contract_ref?: string
+  invoice_value: number
+  allocated_freight: number
+}
+
+export interface FreightLedgerEntry {
+  id: number
+  lr_number: string
+  dispatch_id?: number | null
+  courier_id?: number | null
+  courier_name: string
+  transport_mode: string
+  origin_warehouse_id?: number | null
+  origin_warehouse_name?: string | null
+  destination_zone_id?: number | null
+  destination_zone_name?: string | null
+  chargeable_weight_kg: number
+  expected_cost_inr: number
+  billed_amount_inr: number
+  variance_inr: number
+  allocation_method: 'EQUAL' | 'VALUE'
+  linked_invoices: LinkedFreightInvoice[]
+  recon_status: string
+  debit_note_ref?: string | null
+  days_open: number
+  notes?: string | null
+}
+
+export interface TransitLossClaim {
+  id: number
+  claim_number: string
+  lr_number: string
+  dispatch_id?: number | null
+  invoice_number?: string | null
+  courier_id?: number | null
+  transporter_name: string
+  damaged_equipment: string
+  claim_value_inr: number
+  recovered_amount_inr: number
+  shortfall_inr: number
+  claim_date: string
+  recovery_days: number
+  surveyor_notes?: string | null
+  status: 'Filed' | 'Surveyor_Review' | 'Under_Settlement' | '100_Recovered' | 'Written_Off'
+  cfo_approved_by_name?: string | null
+  cfo_justification?: string | null
+  cfo_signed_hash?: string | null
+  cfo_signed_at?: string | null
+}
+
+export interface CarrierScorecard {
+  transporter_name: string
+  shipments_count: number
+  claim_count: number
+  damage_rate_pct: number
+  total_claimed_inr: number
+  total_recovered_inr: number
+  recovery_pct: number
+  avg_recovery_days: number
+  penalty_flagged: boolean
+}
+
+export interface WarehouseExpense {
+  id: number
+  expense_number: string
+  warehouse_id: number
+  warehouse_name?: string
+  expense_type: string
+  linked_ref?: string | null
+  description: string
+  amount_inr: number
+  status: 'Submitted' | 'Approved' | 'Rejected'
+  submitted_by_name: string
+  created_at: string
+}
+
+export interface InventoryStockMovement {
+  id: number
+  movement_number: string
+  product_id: number
+  product_sku: string
+  product_name: string
+  warehouse_id?: number | null
+  warehouse_name?: string | null
+  movement_type: string
+  direction: 'IN' | 'OUT' | 'TRANSFER'
+  moved_qty: number
+  quantity_delta: number
+  stock_before: number
+  stock_after: number
+  bin_before?: number | null
+  bin_after?: number | null
+  source_location: string
+  destination_location: string
+  source_bin?: string | null
+  destination_bin?: string | null
+  reference_type?: string | null
+  reference_id?: string | null
+  reason: string
+  unit_cost_snapshot: number
+  total_value_impact: number
+  performed_by_id?: number | null
+  performed_by_name: string
+  performed_by_role: string
+  ip_address?: string
+  created_at: string
+}
+
+export interface InventoryAuditLedgerResponse {
+  data: InventoryStockMovement[]
+  summary: {
+    total_movements: number
+    total_in_qty: number
+    total_in_value: number
+    total_out_qty: number
+    total_out_value: number
+    transfer_count: number
+    reconciliation_mismatches: number
+  }
+  pagination: {
+    total: number
+    page: number
+    limit: number
+    total_pages: number
+  }
+}
+
+export interface InventoryReconciliationRow {
+  product_id: number
+  sku: string
+  product_name: string
+  category: string
+  unit: string
+  cost_price: number
+  catalog_stock: number
+  bin_good_stock: number
+  bin_repair_stock: number
+  bin_buffer_stock: number
+  bin_scrap_stock: number
+  variance: number
+  is_reconciled: boolean
+  movement_count: number
+  last_movement_at?: string | null
+}
+
+export interface ProductAuditTimeline {
+  product: Product
+  reconciliation: {
+    catalog_stock: number
+    bin_good_stock_total: number
+    variance: number
+    is_reconciled: boolean
+  }
+  bins: InventoryBinStock[]
+  movements: InventoryStockMovement[]
+}
+
+// ==========================================
+// SUPERADMIN SITE & SYSTEM SETTINGS
+// ==========================================
+export interface SiteSettings {
+  id: number
+  site_title: string
+  site_tagline: string
+  app_version: string
+  company_name: string
+  company_email?: string | null
+  company_phone?: string | null
+  company_address?: string | null
+  tax_id_label: string
+  tax_id_value?: string | null
+  currency_code: string
+  currency_symbol: string
+  currency_locale: string
+  date_format: string
+  timezone: string
+  fiscal_year_start_month: number
+  default_tax_rate: number
+  high_value_order_threshold: number
+  support_email?: string | null
+  footer_text?: string | null
+  updated_by_id?: number | null
+  updated_by_name?: string | null
+  updated_at?: string
+}

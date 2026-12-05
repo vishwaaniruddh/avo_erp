@@ -13,6 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { PaginationControls } from '@/components/ui/pagination'
 import { Dialog, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
 import { formatCurrency } from '@/lib/utils'
+import { useSiteSettingsStore } from '@/store/siteSettingsStore'
 import { isValidPhone } from '@/lib/validation'
 import type { Customer, PaginatedResult } from '@/types'
 
@@ -35,6 +36,8 @@ type CustomerFormValues = z.infer<typeof customerSchema>
 
 export function Customers() {
   const queryClient = useQueryClient()
+  const siteSettings = useSiteSettingsStore((s) => s.settings)
+  const currencySymbol = siteSettings.currency_symbol || '₹'
   const [page, setPage] = useState(1)
   const [limit, setLimit] = useState(10)
   const [search, setSearch] = useState('')
@@ -134,6 +137,7 @@ export function Customers() {
           <Table>
             <TableHeader>
               <TableRow>
+                <TableHead className="w-10 text-center">#</TableHead>
                 <TableHead>Customer / Company</TableHead>
                 <TableHead>Contact Information</TableHead>
                 <TableHead>Tax Number / EIN</TableHead>
@@ -145,18 +149,18 @@ export function Customers() {
             <TableBody>
               {isLoading ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="h-32 text-center text-slate-500">
+                  <TableCell colSpan={7} className="h-32 text-center text-slate-500">
                     Loading customer accounts...
                   </TableCell>
                 </TableRow>
               ) : !data || data.data.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="h-32 text-center text-slate-500">
+                  <TableCell colSpan={7} className="h-32 text-center text-slate-500">
                     No customers found.
                   </TableCell>
                 </TableRow>
               ) : (
-                data.data.map((cust) => {
+                data.data.map((cust, idx) => {
                   const utilPercent =
                     cust.credit_limit > 0
                       ? Math.min(100, Math.round((cust.outstanding_balance / cust.credit_limit) * 100))
@@ -164,6 +168,9 @@ export function Customers() {
 
                   return (
                     <TableRow key={cust.id}>
+                      <TableCell className="text-center font-mono text-xs text-slate-400 w-10">
+                        {(data.pagination.page - 1) * data.pagination.limit + idx + 1}
+                      </TableCell>
                       <TableCell>
                         <div className="font-semibold text-slate-900">{cust.name}</div>
                         {cust.company && (
@@ -265,11 +272,11 @@ export function Customers() {
 
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1">
-              <Label>Tax ID / EIN</Label>
-              <Input placeholder="US-EIN-..." {...register('tax_number')} />
+              <Label>{siteSettings.tax_id_label || 'Tax ID'}</Label>
+              <Input placeholder={`Enter ${siteSettings.tax_id_label || 'Tax ID'}`} {...register('tax_number')} />
             </div>
             <div className="space-y-1">
-              <Label>Credit Limit ($)</Label>
+              <Label>Credit Limit ({currencySymbol})</Label>
               <Input type="number" error={errors.credit_limit?.message} {...register('credit_limit')} />
             </div>
           </div>

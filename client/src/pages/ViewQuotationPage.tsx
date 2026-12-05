@@ -4,30 +4,27 @@ import {
   ArrowLeft,
   Printer,
   FileCheck2,
-  Building2,
-  Calendar,
   Layers,
   Wrench,
-  ShieldCheck,
-  AlertTriangle,
-  Clock,
-  UserCheck,
-  Percent,
   Edit2,
   CheckCircle2,
+  AlertTriangle,
 } from 'lucide-react'
 import { salesApi } from '@/api/services'
 import { useAuthStore } from '@/store/authStore'
-import { Card, CardContent } from '@/components/ui/card'
+import { useSiteSettingsStore } from '@/store/siteSettingsStore'
+import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import type { SalesQuotation } from '@/types'
 
 export function ViewQuotationPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { user: currentUser } = useAuthStore()
+  const siteSettings = useSiteSettingsStore((s) => s.settings)
+  const sym = siteSettings.currency_symbol || '₹'
+  const loc = siteSettings.currency_locale || 'en-IN'
 
   const quoteId = Number(id)
 
@@ -254,7 +251,7 @@ export function ViewQuotationPage() {
             <div>Quote No: <strong className="text-zinc-900">{quote.quote_number}</strong></div>
             <div>Quotation Date: <span className="text-zinc-900 font-semibold">{quote.quote_date ? new Date(quote.quote_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : (quote.created_at ? new Date(quote.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : 'N/A')}</span></div>
             <div>Valid Until: <span className="text-zinc-900 font-semibold">{quote.valid_until || '30 Days'}</span></div>
-            <div>Sales Representative: <span className="text-zinc-900">{quote.salesperson_name || 'Alexander Vance'}</span></div>
+            <div>Sales Representative: <span className="text-zinc-900">{quote.salesperson_name || 'Unassigned'}</span></div>
           </div>
         </div>
 
@@ -300,10 +297,10 @@ export function ViewQuotationPage() {
                   <TableHead className="w-32 font-semibold text-zinc-600 text-[11px]">Model / SKU</TableHead>
                   <TableHead className="w-16 text-center font-semibold text-zinc-600 text-[11px]">Qty</TableHead>
                   <TableHead className="w-44 font-semibold text-zinc-600 text-[11px]">Base Warranty</TableHead>
-                  <TableHead className="w-28 text-right font-semibold text-zinc-600 text-[11px]">Unit Price (₹)</TableHead>
+                  <TableHead className="w-28 text-right font-semibold text-zinc-600 text-[11px]">Unit Price ({sym})</TableHead>
                   <TableHead className="w-40 font-semibold text-zinc-600 text-[11px]">Extended Warranty</TableHead>
-                  <TableHead className="w-28 text-right font-semibold text-zinc-600 text-[11px]">Ext. Price (₹)</TableHead>
-                  <TableHead className="w-32 text-right font-semibold text-zinc-900 text-[11px]">Line Total (₹)</TableHead>
+                  <TableHead className="w-28 text-right font-semibold text-zinc-600 text-[11px]">Ext. Price ({sym})</TableHead>
+                  <TableHead className="w-32 text-right font-semibold text-zinc-900 text-[11px]">Line Total ({sym})</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -338,16 +335,16 @@ export function ViewQuotationPage() {
                           {item.warranty_terms || 'Standard 2-Year OEM'}
                         </TableCell>
                         <TableCell className="text-right font-mono text-xs text-zinc-800">
-                          ₹{unitPrice.toLocaleString('en-IN')}
+                          {sym}{unitPrice.toLocaleString(loc)}
                         </TableCell>
                         <TableCell className="text-xs text-zinc-600">
                           {item.extended_warranty || 'None'}
                         </TableCell>
                         <TableCell className="text-right font-mono text-xs text-zinc-800">
-                          {extPrice > 0 ? `₹${extPrice.toLocaleString('en-IN')}` : '-'}
+                          {extPrice > 0 ? `${sym}${extPrice.toLocaleString(loc)}` : '-'}
                         </TableCell>
                         <TableCell className="text-right font-mono font-bold text-xs text-zinc-900">
-                          ₹{lineTotal.toLocaleString('en-IN')}
+                          {sym}{lineTotal.toLocaleString(loc)}
                         </TableCell>
                       </TableRow>
                     )
@@ -376,7 +373,7 @@ export function ViewQuotationPage() {
                     <span className="text-[11px] text-zinc-500">On-site electrical placement, cabling & load testing</span>
                   </div>
                   <span className="font-mono font-bold text-zinc-900 text-sm">
-                    ₹{installationCharges.toLocaleString('en-IN')}
+                    {sym}{installationCharges.toLocaleString(loc)}
                   </span>
                 </div>
               )}
@@ -388,7 +385,7 @@ export function ViewQuotationPage() {
                     <span className="text-[11px] text-zinc-500">Comprehensive post-warranty SLA maintenance</span>
                   </div>
                   <span className="font-mono font-bold text-zinc-900 text-sm">
-                    ₹{amcCharges.toLocaleString('en-IN')}
+                    {sym}{amcCharges.toLocaleString(loc)}
                   </span>
                 </div>
               )}
@@ -422,29 +419,29 @@ export function ViewQuotationPage() {
             <div className="w-full sm:w-80 space-y-2 text-xs font-mono">
               <div className="flex justify-between py-1 border-b border-zinc-200/80">
                 <span className="text-zinc-600 font-sans">Commercial Subtotal:</span>
-                <span className="font-semibold text-zinc-900">₹{subtotal.toLocaleString('en-IN')}</span>
+                <span className="font-semibold text-zinc-900">{sym}{subtotal.toLocaleString(loc)}</span>
               </div>
 
               {discount > 0 && (
                 <div className="flex justify-between py-1 border-b border-zinc-200/80 text-emerald-700">
                   <span className="font-sans">Discount / Concession:</span>
-                  <span className="font-bold">-₹{discount.toLocaleString('en-IN')}</span>
+                  <span className="font-bold">-{sym}{discount.toLocaleString(loc)}</span>
                 </div>
               )}
 
               <div className="flex justify-between py-1 border-b border-zinc-200/80">
                 <span className="text-zinc-800 font-bold font-sans">Net Commercial Quote:</span>
-                <span className="font-bold text-zinc-900 text-sm">₹{finalAmount.toLocaleString('en-IN')}</span>
+                <span className="font-bold text-zinc-900 text-sm">{sym}{finalAmount.toLocaleString(loc)}</span>
               </div>
 
               <div className="flex justify-between py-1 border-b border-zinc-200/80 text-zinc-500 text-[11px]">
-                <span className="font-sans">Estimated GST (18%):</span>
-                <span>₹{estimatedGst.toLocaleString('en-IN')}</span>
+                <span className="font-sans">Estimated Tax ({siteSettings.default_tax_rate ?? 18}%):</span>
+                <span>{sym}{estimatedGst.toLocaleString(loc)}</span>
               </div>
 
               <div className="flex justify-between p-3 rounded bg-zinc-900 text-white font-bold text-sm">
                 <span className="uppercase text-xs font-sans tracking-wider">Grand Total:</span>
-                <span>₹{grandTotal.toLocaleString('en-IN')}</span>
+                <span>{sym}{grandTotal.toLocaleString(loc)}</span>
               </div>
             </div>
           </div>
@@ -455,7 +452,7 @@ export function ViewQuotationPage() {
           <div className="flex items-center gap-4">
             <div>
               <span className="text-zinc-500 text-[10px] block">TOTAL FLOOR MSP</span>
-              <span className="font-bold text-zinc-800">₹{totalMspFloor.toLocaleString('en-IN')}</span>
+              <span className="font-bold text-zinc-800">{sym}{totalMspFloor.toLocaleString(loc)}</span>
             </div>
             <div>
               <span className="text-zinc-500 text-[10px] block">GROSS MARGIN</span>

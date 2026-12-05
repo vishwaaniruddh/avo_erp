@@ -32,6 +32,7 @@ import {
 } from 'lucide-react'
 import { salesApi, identityApi, productApi, customerApi } from '@/api/services'
 import { useAuthStore } from '@/store/authStore'
+import { useSiteSettingsStore } from '@/store/siteSettingsStore'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -53,6 +54,9 @@ import type {
 export function SalesPage() {
   const queryClient = useQueryClient()
   const { user: currentUser, canAccessSales } = useAuthStore()
+  const siteSettings = useSiteSettingsStore((s) => s.settings)
+  const sym = siteSettings.currency_symbol
+  const loc = siteSettings.currency_locale
   const { tab } = useParams<{ tab?: string }>()
   const [searchParams, setSearchParams] = useSearchParams()
   const leadIdQuery = searchParams.get('lead_id') || ''
@@ -683,7 +687,7 @@ export function SalesPage() {
               </div>
               <div className="text-xl font-bold font-mono text-zinc-900 mt-1">{leads.length}</div>
               <p className="text-[10px] text-zinc-400 mt-0.5">
-                Pipeline: ₹{(leads.reduce((acc, l) => acc + Number(l.estimated_value), 0) / 100000).toFixed(1)} Lakh
+                Pipeline: {sym}{leads.reduce((acc, l) => acc + Number(l.estimated_value), 0).toLocaleString(loc)}
               </p>
             </CardContent>
           </Card>
@@ -865,7 +869,7 @@ export function SalesPage() {
                             {lead.product_class}
                           </TableCell>
                           <TableCell className="text-xs font-mono font-semibold text-zinc-900 text-right">
-                            ₹{Number(lead.estimated_value).toLocaleString('en-IN')}
+                            {sym}{Number(lead.estimated_value).toLocaleString(loc)}
                           </TableCell>
                           <TableCell className="text-xs text-zinc-700">
                             {lead.salesperson_name || 'Unassigned'}
@@ -1149,10 +1153,10 @@ export function SalesPage() {
                             </span>
                           </TableCell>
                           <TableCell className="font-mono font-semibold text-xs text-zinc-900 text-right">
-                            ₹{Number(q.final_quote_amount).toLocaleString('en-IN')}
+                            {sym}{Number(q.final_quote_amount).toLocaleString(loc)}
                           </TableCell>
                           <TableCell className="font-mono text-xs text-zinc-500 text-right">
-                            ₹{Number(q.total_msp_floor).toLocaleString('en-IN')}
+                            {sym}{Number(q.total_msp_floor).toLocaleString(loc)}
                           </TableCell>
                           <TableCell className="font-mono text-xs font-medium text-zinc-900 text-right">
                             {q.gross_margin_percent}%
@@ -1160,7 +1164,7 @@ export function SalesPage() {
                           <TableCell className="text-center">
                             {q.is_below_msp ? (
                               <span className="text-[10px] px-2 py-0.5 rounded font-bold font-mono bg-zinc-900 text-white">
-                                BELOW MSP (-₹{Number(q.msp_shortfall_amount).toLocaleString('en-IN')})
+                                BELOW MSP (-{sym}{Number(q.msp_shortfall_amount).toLocaleString(loc)})
                               </span>
                             ) : (
                               <span className="text-[10px] px-2 py-0.5 rounded font-medium bg-zinc-100 text-zinc-800 border border-zinc-200">
@@ -1369,7 +1373,7 @@ export function SalesPage() {
                           <TableCell className="font-medium text-xs text-zinc-900">{c.end_client_name}</TableCell>
                           <TableCell className="text-xs text-zinc-600">{c.project_scope}</TableCell>
                           <TableCell className="font-mono font-semibold text-xs text-zinc-900 text-right">
-                            ₹{Number(c.est_total_deal_value).toLocaleString('en-IN')}
+                            {sym}{Number(c.est_total_deal_value).toLocaleString(loc)}
                           </TableCell>
                           <TableCell>
                             <div className="flex flex-wrap gap-1">
@@ -1381,7 +1385,7 @@ export function SalesPage() {
                                       : 'bg-zinc-100 text-zinc-700 border border-zinc-200'
                                     }`}
                                 >
-                                  {b.si_company_name} (₹{(b.quoted_amount / 100000).toFixed(1)}L)
+                                  {b.si_company_name} ({sym}{Number(b.quoted_amount).toLocaleString(loc)})
                                 </span>
                               ))}
                             </div>
@@ -1504,7 +1508,7 @@ export function SalesPage() {
                             <div className="text-[10px] text-zinc-500 max-w-72 truncate">{t.tender_title}</div>
                           </TableCell>
                           <TableCell className="font-mono font-semibold text-xs text-zinc-900 text-right whitespace-nowrap">
-                            ₹{Number(t.estimated_value).toLocaleString('en-IN')}
+                            {sym}{Number(t.estimated_value).toLocaleString(loc)}
                           </TableCell>
                           <TableCell className="whitespace-nowrap">
                             <span
@@ -1522,7 +1526,7 @@ export function SalesPage() {
                             )}
                             {t.avo_quoted_price ? (
                               <div className="text-[10px] font-mono text-zinc-500 mt-0.5">
-                                Quote: ₹{Number(t.avo_quoted_price).toLocaleString('en-IN')}
+                                Quote: {sym}{Number(t.avo_quoted_price).toLocaleString(loc)}
                               </div>
                             ) : null}
                           </TableCell>
@@ -1543,8 +1547,8 @@ export function SalesPage() {
                           <TableCell className="text-xs text-zinc-700 whitespace-nowrap">
                             {t.l1_vendor_name ? (
                               <div>
-                                <span className="font-medium text-zinc-900">{t.l1_vendor_name}</span> &bull; ₹
-                                {Number(t.l1_price).toLocaleString('en-IN')}
+                                <span className="font-medium text-zinc-900">{t.l1_vendor_name}</span> &bull; {sym}
+                                {Number(t.l1_price).toLocaleString(loc)}
                               </div>
                             ) : (
                               <span className="text-zinc-400 italic">Under Evaluation</span>
@@ -1629,7 +1633,7 @@ export function SalesPage() {
                             </span>
                           </TableCell>
                           <TableCell className="font-mono font-semibold text-xs text-zinc-900 text-right">
-                            ₹{Number(g.amount).toLocaleString('en-IN')}
+                            {sym}{Number(g.amount).toLocaleString(loc)}
                           </TableCell>
                           <TableCell>
                             <div className="font-medium text-xs text-zinc-900">{g.issuing_bank}</div>
@@ -1717,7 +1721,7 @@ export function SalesPage() {
                             <div className="text-[10px] text-zinc-400">Rep: {ord.rep_name || 'Self-raised'}</div>
                           </TableCell>
                           <TableCell className="font-mono font-semibold text-xs text-zinc-900 text-right">
-                            ₹{Number(ord.grand_total).toLocaleString('en-IN')}
+                            {sym}{Number(ord.grand_total).toLocaleString(loc)}
                           </TableCell>
                           <TableCell>
                             {/* 6-Stage Progress Bar */}
@@ -1892,7 +1896,7 @@ export function SalesPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="font-semibold text-zinc-700 block mb-1">Estimated Value (₹)</label>
+                  <label className="font-semibold text-zinc-700 block mb-1">Estimated Value ({sym})</label>
                   <Input
                     type="number"
                     value={newLead.estimated_value || ''}
@@ -2023,7 +2027,7 @@ export function SalesPage() {
                   />
                 </div>
                 <div>
-                  <label className="font-semibold text-zinc-700 block mb-1">Credit Limit (₹)</label>
+                  <label className="font-semibold text-zinc-700 block mb-1">Credit Limit ({sym})</label>
                   <Input
                     type="number"
                     min="0"
@@ -2248,19 +2252,19 @@ export function SalesPage() {
                 <div className="flex justify-between">
                   <span className="text-zinc-500">Quoted Amount:</span>
                   <span className="font-mono font-bold text-zinc-900">
-                    ₹{Number(selectedQuoteForApproval.final_quote_amount).toLocaleString('en-IN')}
+                    {sym}{Number(selectedQuoteForApproval.final_quote_amount).toLocaleString(loc)}
                   </span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-zinc-500">Floor MSP Required:</span>
                   <span className="font-mono font-bold text-zinc-900">
-                    ₹{Number(selectedQuoteForApproval.total_msp_floor).toLocaleString('en-IN')}
+                    {sym}{Number(selectedQuoteForApproval.total_msp_floor).toLocaleString(loc)}
                   </span>
                 </div>
                 <div className="flex justify-between border-t border-zinc-200 pt-1 text-zinc-900">
                   <span className="font-semibold">Shortfall Below MSP:</span>
                   <span className="font-mono font-bold">
-                    -₹{Number(selectedQuoteForApproval.msp_shortfall_amount).toLocaleString('en-IN')}
+                    -{sym}{Number(selectedQuoteForApproval.msp_shortfall_amount).toLocaleString(loc)}
                   </span>
                 </div>
                 {selectedQuoteForApproval.approval_remarks && (
@@ -2276,7 +2280,7 @@ export function SalesPage() {
                       {selectedQuoteForApproval.items.map((it: any, i: number) => (
                         <div key={i} className="flex justify-between items-center text-[10px] border-b border-zinc-100 pb-0.5">
                           <span className="text-zinc-800 font-medium">{it.quantity}x {it.product_name}</span>
-                          <span className="font-mono text-zinc-700">₹{Number(it.total_price || (it.quoted_unit_price * it.quantity)).toLocaleString('en-IN')}</span>
+                          <span className="font-mono text-zinc-700">{sym}{Number(it.total_price || (it.quoted_unit_price * it.quantity)).toLocaleString(loc)}</span>
                         </div>
                       ))}
                     </div>
@@ -2451,7 +2455,7 @@ export function SalesPage() {
 
                     <div>
                       <label className="text-xs font-semibold text-zinc-700 block mb-1">
-                        Estimated Tender Value (₹)
+                        Estimated Tender Value ({sym})
                       </label>
                       <Input
                         type="number"
@@ -2505,7 +2509,7 @@ export function SalesPage() {
                           </div>
                           <div>
                             <label className="text-xs font-semibold text-zinc-700 block mb-1">
-                              AVO Transfer / Quote Price (₹)
+                              AVO Transfer / Quote Price ({sym})
                             </label>
                             <Input
                               type="number"
@@ -2520,7 +2524,7 @@ export function SalesPage() {
                     ) : (
                       <div>
                         <label className="text-xs font-semibold text-zinc-700 block mb-1">
-                          AVO Direct Bid Quoted Price (₹)
+                          AVO Direct Bid Quoted Price ({sym})
                         </label>
                         <Input
                           type="number"
@@ -2560,7 +2564,7 @@ export function SalesPage() {
 
                       <div>
                         <label className="text-xs font-semibold text-zinc-700 block mb-1">
-                          EMD Amount (₹)
+                          EMD Amount ({sym})
                         </label>
                         <Input
                           type="number"
@@ -2659,7 +2663,7 @@ export function SalesPage() {
               </div>
 
               <div>
-                <label className="font-semibold text-zinc-700 block mb-1">L1 Final Price (₹)</label>
+                <label className="font-semibold text-zinc-700 block mb-1">L1 Final Price ({sym})</label>
                 <Input
                   type="number"
                   value={outcomeForm.l1_price || ''}
@@ -2813,7 +2817,7 @@ export function SalesPage() {
                   <div className="flex justify-between items-center text-zinc-600">
                     <span className="text-zinc-500">Grand Total (incl. GST):</span>
                     <span className="font-mono font-bold text-zinc-900">
-                      ₹{Number(convertedSoModal.grandTotal).toLocaleString('en-IN')}
+                      {sym}{Number(convertedSoModal.grandTotal).toLocaleString(loc)}
                     </span>
                   </div>
                 )}
@@ -2900,7 +2904,7 @@ export function SalesPage() {
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="font-semibold text-zinc-700 block mb-1">Estimated Total Deal Value (₹)</label>
+                  <label className="font-semibold text-zinc-700 block mb-1">Estimated Total Deal Value ({sym})</label>
                   <Input
                     type="number"
                     min="0"
@@ -2969,7 +2973,7 @@ export function SalesPage() {
                       <div className="w-36">
                         <Input
                           type="number"
-                          placeholder="Quoted ₹"
+                          placeholder={`Quoted ${sym}`}
                           value={bid.quoted_amount || ''}
                           onChange={(e) => {
                             const updated = [...newCluster.bids]
@@ -3067,7 +3071,7 @@ export function SalesPage() {
                       <option value="">-- Select Which SI Won the Tender --</option>
                       {selectedClusterForOutcome.bids?.map((b) => (
                         <option key={b.id} value={b.si_company_name}>
-                          {b.si_company_name} (₹{Number(b.quoted_amount).toLocaleString('en-IN')})
+                          {b.si_company_name} ({sym}{Number(b.quoted_amount).toLocaleString(loc)})
                         </option>
                       ))}
                     </select>

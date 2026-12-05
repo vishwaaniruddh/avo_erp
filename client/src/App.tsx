@@ -1,4 +1,5 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { useEffect } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { DashboardLayout } from '@/layouts/DashboardLayout'
 import { Login } from '@/pages/Login'
@@ -6,15 +7,23 @@ import { UsersPage } from '@/pages/UsersPage'
 import { RolesPage } from '@/pages/RolesPage'
 import { PermissionsPage } from '@/pages/PermissionsPage'
 import { DataAccessScopePage } from '@/pages/DataAccessScopePage'
-import { SalesPage } from '@/pages/SalesPage'
 import { EmailSettingsPage } from '@/pages/EmailSettingsPage'
 import { EmailTemplatesPage } from '@/pages/EmailTemplatesPage'
 import { MastersPage } from '@/pages/MastersPage'
+import { SiteSettingsPage } from '@/pages/SiteSettingsPage'
+import { SalesPage } from '@/pages/SalesPage'
 import { CreateQuotationPage } from '@/pages/CreateQuotationPage'
 import { ViewQuotationPage } from '@/pages/ViewQuotationPage'
 import { Dashboard } from '@/pages/Dashboard'
 import { AccessDeniedPage } from '@/pages/AccessDeniedPage'
+import { InventoryBinsFatPage } from '@/pages/inventory/InventoryBinsFatPage'
+import { InventoryDispatchPage } from '@/pages/inventory/InventoryDispatchPage'
+import { InventoryFreightPage } from '@/pages/inventory/InventoryFreightPage'
+import { InventoryClaimsPage } from '@/pages/inventory/InventoryClaimsPage'
+import { InventoryAuditPage } from '@/pages/inventory/InventoryAuditPage'
+import { Products } from '@/pages/Products'
 import { useAuthStore } from '@/store/authStore'
+import { useSiteSettingsStore } from '@/store/siteSettingsStore'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -54,6 +63,20 @@ function RequireSales({ children }: { children: React.ReactNode }) {
   return <>{children}</>
 }
 
+// RBAC Guard for Operations, Warehouse, Dispatch & Freight (Module 11)
+function RequireInventory({ children }: { children: React.ReactNode }) {
+  const { canAccessInventory } = useAuthStore()
+  if (!canAccessInventory()) {
+    return (
+      <AccessDeniedPage
+        moduleName="Inventory, Warehouse, Dispatch & Freight"
+        requiredRole="Operations / Warehouse / Finance / Field / Executive"
+      />
+    )
+  }
+  return <>{children}</>
+}
+
 // Intelligent Landing Redirect based on User Archetype
 function AppIndexRedirect() {
   const { user, canAccessSuperadmin, canAccessSales } = useAuthStore()
@@ -63,9 +86,18 @@ function AppIndexRedirect() {
   return <Navigate to="/dashboard" replace />
 }
 
+function SiteSettingsBoot() {
+  const { loadSettings } = useSiteSettingsStore()
+  useEffect(() => {
+    loadSettings()
+  }, [loadSettings])
+  return null
+}
+
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
+      <SiteSettingsBoot />
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<Login />} />
@@ -139,6 +171,14 @@ export default function App() {
                 </RequireSuperadmin>
               }
             />
+            <Route
+              path="site-settings"
+              element={
+                <RequireSuperadmin>
+                  <SiteSettingsPage />
+                </RequireSuperadmin>
+              }
+            />
 
             {/* Commercial & Bidding (Strictly Guarded for Sales/Commercial Roles) */}
             <Route path="sales" element={<Navigate to="/sales/leads" replace />} />
@@ -172,6 +212,57 @@ export default function App() {
                 <RequireSales>
                   <SalesPage />
                 </RequireSales>
+              }
+            />
+
+            {/* Module 11: Inventory, Warehouse, Dispatch & Freight (M5 + FR) */}
+            <Route path="inventory" element={<Navigate to="/inventory/bins" replace />} />
+            <Route
+              path="inventory/bins"
+              element={
+                <RequireInventory>
+                  <InventoryBinsFatPage />
+                </RequireInventory>
+              }
+            />
+            <Route
+              path="inventory/dispatch"
+              element={
+                <RequireInventory>
+                  <InventoryDispatchPage />
+                </RequireInventory>
+              }
+            />
+            <Route
+              path="inventory/freight"
+              element={
+                <RequireInventory>
+                  <InventoryFreightPage />
+                </RequireInventory>
+              }
+            />
+            <Route
+              path="inventory/claims"
+              element={
+                <RequireInventory>
+                  <InventoryClaimsPage />
+                </RequireInventory>
+              }
+            />
+            <Route
+              path="inventory/catalog"
+              element={
+                <RequireInventory>
+                  <Products />
+                </RequireInventory>
+              }
+            />
+            <Route
+              path="inventory/audit"
+              element={
+                <RequireInventory>
+                  <InventoryAuditPage />
+                </RequireInventory>
               }
             />
 
