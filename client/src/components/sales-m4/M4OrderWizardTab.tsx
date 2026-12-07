@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   AlertCircle,
@@ -16,7 +16,7 @@ import {
   Sun,
   Trash2,
 } from 'lucide-react'
-import { customerApi, productApi, salesOrderM4Api } from '@/api/services'
+import { customerApi, mastersApi, productApi, salesOrderM4Api } from '@/api/services'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -34,6 +34,7 @@ import type {
   SupplyType,
 } from '@/types'
 
+import { Select } from '@/components/ui/searchable-select'
 interface LineItemDraft {
   product_id: number
   quantity: number
@@ -56,6 +57,7 @@ const DEFAULT_EPC_MILESTONES: EpcMilestone[] = [
 export function M4OrderWizardTab({ onCreated }: M4OrderWizardTabProps) {
   const queryClient = useQueryClient()
   const baseId = useId()
+  const poFileInputRef = useRef<HTMLInputElement | null>(null)
 
   // SO-01 Supply Type
   const [supplyType, setSupplyType] = useState<SupplyType>('New_Equipment')
@@ -136,6 +138,39 @@ export function M4OrderWizardTab({ onCreated }: M4OrderWizardTabProps) {
   const activeProducts = useMemo(() => products.filter((p) => Number(p.stock_quantity) > 0 || p.id > 0), [products])
   const selectedCustomer = useMemo(() => customers.find((c) => c.id === customerId), [customers, customerId])
 
+  const customerSelectOptions = useMemo(
+    () => [
+      { value: '0', label: '-- Select Customer --' },
+      ...customers.map((c) => ({
+        value: String(c.id),
+        label: `${c.name}${c.company ? ` (${c.company})` : ''}`,
+      })),
+    ],
+    [customers]
+  )
+
+  const stateSelectOptions = useMemo(
+    () => [
+      { value: '', label: '-- Select State --' },
+      ...(meta?.states || []).map((s) => ({
+        value: s.code,
+        label: `${s.name} (${s.code})`,
+      })),
+    ],
+    [meta?.states]
+  )
+
+  const productSelectOptions = useMemo(
+    () => [
+      { value: '0', label: '-- Select SKU / Product --' },
+      ...activeProducts.map((p) => ({
+        value: String(p.id),
+        label: `${p.sku} — ${p.name} (Stock: ${p.stock_quantity} · ${formatCurrency(p.selling_price)})`,
+      })),
+    ],
+    [activeProducts]
+  )
+
   // Auto-sync Solar EPC flag when supplyType === 'Solar_EPC'
   useEffect(() => {
     if (supplyType === 'Solar_EPC') {
@@ -144,6 +179,12 @@ export function M4OrderWizardTab({ onCreated }: M4OrderWizardTabProps) {
       setIsSolarEpc(false)
     }
   }, [supplyType])
+
+  const { data: stateCities = [] } = useQuery({
+    queryKey: ['order-cities-by-state', stateId],
+    queryFn: () => mastersApi.getCities({ state_id: stateId }),
+    enabled: stateId > 0,
+  })
 
   // Auto-populate buyer defaults on customer pick
   useEffect(() => {
@@ -209,6 +250,38 @@ export function M4OrderWizardTab({ onCreated }: M4OrderWizardTabProps) {
       rawCostEstimate: subtotal,
     }
   }, [items, products, discountAmount, stMeta.zeroValueOpex])
+
+  const stockAnalysis = useMemo(() => {
+    const requestedByProduct = new Map<number, number>()
+    for (const row of items) {
+      if (!row.product_id || row.quantity <= 0) continue
+      requestedByProduct.set(row.product_id, (requestedByProduct.get(row.product_id) || 0) + Number(row.quantity))
+    }
+    const shortages: {
+      productId: number
+      sku: string
+      name: string
+      available: number
+      requested: number
+      deficit: number
+    }[] = []
+    for (const [pid, reqQty] of requestedByProduct.entries()) {
+      const prod = products.find((p) => p.id === pid)
+      if (!prod) continue
+      const avail = Math.max(0, Number(prod.stock_quantity || 0))
+      if (reqQty > avail) {
+        shortages.push({
+          productId: pid,
+          sku: prod.sku,
+          name: prod.name,
+          available: avail,
+          requested: reqQty,
+          deficit: reqQty - avail,
+        })
+      }
+    }
+    return { requestedByProduct, shortages }
+  }, [items, products])
 
   // SO-10: Trigger real-time credit screening when customer, total, or supply type changes
   useEffect(() => {
@@ -438,42 +511,32 @@ export function M4OrderWizardTab({ onCreated }: M4OrderWizardTabProps) {
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div className="space-y-1">
                     <Label htmlFor={`${baseId}-cust`}>Customer Account *</Label>
-                    <select
+                    <Select
                       id={`${baseId}-cust`}
                       value={customerId}
+                      options={customerSelectOptions}
                       onChange={(e) => setCustomerId(Number(e.target.value))}
                       className="w-full h-8 text-xs border-b border-zinc-300 bg-transparent focus:outline-none focus:border-zinc-900"
-                    >
-                      <option value={0}>-- Select Customer --</option>
-                      {customers.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.name} {c.company ? `(${c.company})` : ''}
-                        </option>
-                      ))}
-                    </select>
+                    />
                   </div>
 
                   <div className="space-y-1">
                     <Label htmlFor={`${baseId}-state`}>Place of Supply State *</Label>
-                    <select
+                    <Select
                       id={`${baseId}-state`}
                       value={stateCode}
+                      options={stateSelectOptions}
                       onChange={(e) => {
                         const code = e.target.value
                         const found = meta?.states?.find((s) => s.code === code)
                         setStateCode(code)
                         setStateName(found?.name || '')
                         setStateId(found?.id || 0)
+                        setConsigneeState(found?.name || '')
+                        setConsigneeCity('')
                       }}
                       className="w-full h-8 text-xs border-b border-zinc-300 bg-transparent focus:outline-none focus:border-zinc-900"
-                    >
-                      <option value="">-- Select State --</option>
-                      {(meta?.states || []).map((s) => (
-                        <option key={s.id} value={s.code}>
-                          {s.name} ({s.code})
-                        </option>
-                      ))}
-                    </select>
+                    />
                   </div>
 
                   <div className="space-y-1">
@@ -540,10 +603,18 @@ export function M4OrderWizardTab({ onCreated }: M4OrderWizardTabProps) {
                   </div>
                   <div className="space-y-1">
                     <Label htmlFor={`${baseId}-ccity`}>City</Label>
-                    <Input
+                    <Select
                       id={`${baseId}-ccity`}
                       value={consigneeCity}
+                      disabled={stateId <= 0}
                       onChange={(e) => setConsigneeCity(e.target.value)}
+                      options={[
+                        { value: '', label: stateId > 0 ? 'Select City...' : 'Select Place of Supply State First...' },
+                        ...(consigneeCity && !stateCities.some((c) => c.name.toLowerCase() === consigneeCity.toLowerCase())
+                          ? [{ value: consigneeCity, label: consigneeCity }]
+                          : []),
+                        ...stateCities.map((c) => ({ value: c.name, label: c.name })),
+                      ]}
                     />
                   </div>
                   <div className="space-y-1">
@@ -566,7 +637,7 @@ export function M4OrderWizardTab({ onCreated }: M4OrderWizardTabProps) {
                   </div>
                   <div className="space-y-1">
                     <Label htmlFor={`${baseId}-dmode`}>Delivery Mode (SO-06)</Label>
-                    <select
+                    <Select
                       id={`${baseId}-dmode`}
                       value={deliveryMode}
                       onChange={(e) => setDeliveryMode(e.target.value)}
@@ -575,11 +646,11 @@ export function M4OrderWizardTab({ onCreated }: M4OrderWizardTabProps) {
                       <option value="Site_Delivery">Site Delivery (Doorstep)</option>
                       <option value="Branch_Pickup">Customer Branch Pickup</option>
                       <option value="Customer_Warehouse">Buyer Central Warehouse</option>
-                    </select>
+                    </Select>
                   </div>
                   <div className="space-y-1">
                     <Label htmlFor={`${baseId}-iscope`}>Installation Scope (SO-06)</Label>
-                    <select
+                    <Select
                       id={`${baseId}-iscope`}
                       value={installationScope}
                       onChange={(e) => setInstallationScope(e.target.value)}
@@ -587,7 +658,7 @@ export function M4OrderWizardTab({ onCreated }: M4OrderWizardTabProps) {
                     >
                       <option value="AVO_Scope">AVO Field Commissioning Scope</option>
                       <option value="Buyer_Scope">Buyer / SI Self-Installation</option>
-                    </select>
+                    </Select>
                   </div>
                   <div className="space-y-1">
                     <Label htmlFor={`${baseId}-caddr`}>Consignee Delivery Address</Label>
@@ -643,22 +714,24 @@ export function M4OrderWizardTab({ onCreated }: M4OrderWizardTabProps) {
                     <Label htmlFor={`${baseId}-pofile`}>
                       Upload Signed PO Document {stMeta.poRequired ? '*' : ''}
                     </Label>
-                    <div className="flex items-center gap-2">
-                      <label
-                        htmlFor={`${baseId}-pofile`}
+                    <div className="relative flex items-center gap-2">
+                      <button
+                        type="button"
+                        id={`${baseId}-pofile`}
+                        onClick={() => poFileInputRef.current?.click()}
                         className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-medium cursor-pointer"
                       >
                         <FileUp className="w-3.5 h-3.5 text-slate-700" />
                         <span className="truncate max-w-[160px]">
                           {poFileName || 'Attach PO PDF / Img'}
                         </span>
-                      </label>
+                      </button>
                       <input
-                        id={`${baseId}-pofile`}
+                        ref={poFileInputRef}
                         type="file"
                         accept=".pdf,.png,.jpg,.jpeg,.webp"
                         onChange={handleFileUpload}
-                        className="sr-only"
+                        className="hidden"
                       />
                     </div>
                   </div>
@@ -711,20 +784,27 @@ export function M4OrderWizardTab({ onCreated }: M4OrderWizardTabProps) {
                   <tbody className="divide-y divide-slate-100">
                     {items.map((row, idx) => {
                       const prod = products.find((p) => p.id === row.product_id)
+                      const catalogPrice = prod ? Number(prod.selling_price || 0) : 0
                       const effPrice =
                         row.unit_price !== ''
                           ? Number(row.unit_price)
-                          : prod
-                            ? Number(prod.selling_price || 0)
-                            : 0
-                      const lineVal = stMeta.zeroValueOpex ? 0 : effPrice * (row.quantity || 0)
+                          : catalogPrice
+                      const assetVal = effPrice * (row.quantity || 0)
+                      const lineVal = stMeta.zeroValueOpex ? 0 : assetVal
+                      const availableStock = prod ? Math.max(0, Number(prod.stock_quantity || 0)) : null
+                      const totalReqForProd = row.product_id
+                        ? stockAnalysis.requestedByProduct.get(row.product_id) || Number(row.quantity || 0)
+                        : 0
+                      const isStockShort = Boolean(prod && availableStock !== null && totalReqForProd > availableStock)
+                      const stockDeficit = isStockShort && availableStock !== null ? totalReqForProd - availableStock : 0
 
                       return (
-                        <tr key={idx} className="bg-white">
-                          <td className="px-3 py-2 min-w-[200px]">
-                            <select
+                        <tr key={idx} className={`${isStockShort ? 'bg-rose-50/75' : 'bg-white'} align-top`}>
+                          <td className="px-3 py-2 min-w-[210px] max-w-[255px]">
+                            <Select
                               aria-label={`Product line ${idx + 1}`}
                               value={row.product_id}
+                              options={productSelectOptions}
                               onChange={(e) => {
                                 const pid = Number(e.target.value)
                                 const chosen = products.find((p) => p.id === pid)
@@ -741,21 +821,24 @@ export function M4OrderWizardTab({ onCreated }: M4OrderWizardTabProps) {
                                 )
                               }}
                               className="w-full h-8 text-xs border-b border-zinc-300 bg-transparent focus:outline-none"
-                            >
-                              <option value={0}>-- Select SKU / Product --</option>
-                              {activeProducts.map((p) => (
-                                <option key={p.id} value={p.id}>
-                                  {p.sku} — {p.name} (Stock: {p.stock_quantity})
-                                </option>
-                              ))}
-                            </select>
+                            />
+                            {isStockShort && prod && (
+                              <div className="text-[10px] font-semibold text-rose-600 mt-0.5">
+                                Insufficient stock: Available {availableStock}, Requested {totalReqForProd} (Short by {stockDeficit})
+                              </div>
+                            )}
                           </td>
-                          <td className="px-3 py-2">
+                          <td className="px-3 py-2 min-w-[92px]">
                             <Input
                               aria-label={`Quantity line ${idx + 1}`}
                               type="number"
                               min={1}
                               value={row.quantity}
+                              className={
+                                isStockShort
+                                  ? 'h-8 text-xs min-w-[58px] text-center border-rose-500 text-rose-700 font-bold bg-white focus:border-rose-600'
+                                  : 'h-8 text-xs min-w-[58px] text-center'
+                              }
                               onChange={(e) =>
                                 setItems((prev) =>
                                   prev.map((it, i) =>
@@ -764,8 +847,17 @@ export function M4OrderWizardTab({ onCreated }: M4OrderWizardTabProps) {
                                 )
                               }
                             />
+                            {prod && availableStock !== null && (
+                              <div
+                                className={`text-[10px] mt-0.5 text-center whitespace-nowrap font-medium ${
+                                  isStockShort ? 'text-rose-600 font-bold' : 'text-emerald-700'
+                                }`}
+                              >
+                                {isStockShort ? `Short: ${stockDeficit} (Avail: ${availableStock})` : `Avail: ${availableStock}`}
+                              </div>
+                            )}
                           </td>
-                          <td className="px-3 py-2">
+                          <td className="px-3 py-2 min-w-[120px]">
                             <Input
                               aria-label={`Unit price line ${idx + 1}`}
                               type="number"
@@ -773,18 +865,25 @@ export function M4OrderWizardTab({ onCreated }: M4OrderWizardTabProps) {
                               step="0.01"
                               disabled={stMeta.zeroValueOpex}
                               value={stMeta.zeroValueOpex ? '0' : row.unit_price}
+                              className="h-8 text-xs min-w-[92px] font-mono"
                               onChange={(e) =>
                                 setItems((prev) =>
                                   prev.map((it, i) => (i === idx ? { ...it, unit_price: e.target.value } : it))
                                 )
                               }
                             />
+                            {stMeta.zeroValueOpex && prod && (
+                              <div className="text-[10px] text-purple-700 mt-0.5 whitespace-nowrap">
+                                Cat: {formatCurrency(catalogPrice)} (₹0 Opex)
+                              </div>
+                            )}
                           </td>
-                          <td className="px-3 py-2">
+                          <td className="px-3 py-2 min-w-[105px]">
                             <Input
                               aria-label={`Site code line ${idx + 1}`}
                               value={row.target_site_code}
                               placeholder="SITE-MH-01"
+                              className="h-8 text-xs min-w-[85px]"
                               onChange={(e) =>
                                 setItems((prev) =>
                                   prev.map((it, i) =>
@@ -794,11 +893,12 @@ export function M4OrderWizardTab({ onCreated }: M4OrderWizardTabProps) {
                               }
                             />
                           </td>
-                          <td className="px-3 py-2 min-w-[135px]">
+                          <td className="px-3 py-2 min-w-[140px]">
                             <Input
                               aria-label={`Site name line ${idx + 1}`}
                               value={row.target_site_name}
                               placeholder="Site / Branch Name"
+                              className="h-8 text-xs min-w-[115px]"
                               onChange={(e) =>
                                 setItems((prev) =>
                                   prev.map((it, i) =>
@@ -808,10 +908,15 @@ export function M4OrderWizardTab({ onCreated }: M4OrderWizardTabProps) {
                               }
                             />
                           </td>
-                          <td className="px-3 py-2 text-right font-semibold text-slate-900">
-                            {formatCurrency(lineVal)}
+                          <td className="px-3 py-2 text-right font-semibold text-slate-900 min-w-[105px] whitespace-nowrap pt-3">
+                            <div>{formatCurrency(lineVal)}</div>
+                            {stMeta.zeroValueOpex && assetVal > 0 && (
+                              <div className="text-[10px] font-normal text-purple-700">
+                                Asset: {formatCurrency(assetVal)}
+                              </div>
+                            )}
                           </td>
-                          <td className="px-2 py-2 text-center">
+                          <td className="px-2 py-2 text-center pt-2.5">
                             {items.length > 1 && (
                               <button
                                 type="button"
@@ -829,6 +934,26 @@ export function M4OrderWizardTab({ onCreated }: M4OrderWizardTabProps) {
                   </tbody>
                 </table>
               </div>
+
+              {stockAnalysis.shortages.length > 0 && (
+                <div className="mx-4 mt-3 rounded-lg border border-rose-300 bg-rose-50 px-3 py-2.5 text-xs text-rose-800 flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                  <div className="space-y-0.5">
+                    <div className="font-bold text-rose-900">
+                      Insufficient Stock on {stockAnalysis.shortages.length}{' '}
+                      {stockAnalysis.shortages.length === 1 ? 'Item' : 'Items'}
+                    </div>
+                    <div className="text-[11px] text-rose-700">
+                      {stockAnalysis.shortages
+                        .map(
+                          (s) =>
+                            `${s.sku}: Available ${s.available}, Requested ${s.requested} (Deficit: ${s.deficit})`
+                        )
+                        .join(' · ')}
+                    </div>
+                  </div>
+                </div>
+              )}
 
               <div className="p-4 grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-slate-100">
                 <div className="space-y-1">
@@ -1076,6 +1201,20 @@ export function M4OrderWizardTab({ onCreated }: M4OrderWizardTabProps) {
                 <div className="text-slate-400 text-[11px] italic flex items-center gap-1.5">
                   <AlertTriangle className="w-3.5 h-3.5" />
                   Select a Customer to run live Gate 1.4 Credit &amp; Overdue screening.
+                </div>
+              )}
+
+              {stockAnalysis.shortages.length > 0 && (
+                <div className="rounded-lg border border-rose-300 bg-rose-50 p-2.5 text-[11px] text-rose-800 flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                  <div className="space-y-0.5">
+                    <div className="font-bold text-rose-900">Insufficient Stock Warning</div>
+                    {stockAnalysis.shortages.map((s) => (
+                      <div key={s.productId}>
+                        <strong>{s.sku}</strong>: Avail {s.available}, Req {s.requested} (Deficit: {s.deficit})
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
 

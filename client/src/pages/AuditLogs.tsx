@@ -12,6 +12,7 @@ import { Dialog, DialogHeader, DialogTitle, DialogDescription, DialogFooter } fr
 import { formatDate } from '@/lib/utils'
 import type { AuditLog, PaginatedResult } from '@/types'
 
+import { Select } from '@/components/ui/searchable-select'
 const ACTION_COLORS: Record<string, 'default' | 'success' | 'warning' | 'destructive' | 'info'> = {
   LOGIN: 'info',
   CREATE: 'success',
@@ -67,7 +68,7 @@ export function AuditLogs() {
 
           <div className="flex items-center space-x-2">
             <span className="text-xs text-slate-500 font-medium">Entity Type:</span>
-            <select
+            <Select
               value={entityType}
               onChange={(e) => {
                 setEntityType(e.target.value)
@@ -81,7 +82,7 @@ export function AuditLogs() {
               <option value="Invoice">Invoice</option>
               <option value="Customer">Customer</option>
               <option value="User">User</option>
-            </select>
+            </Select>
           </div>
         </CardContent>
       </Card>

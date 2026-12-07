@@ -20,6 +20,7 @@ if (file_exists(__DIR__ . '/../vendor/autoload.php')) {
     require_once __DIR__ . '/../vendor/autoload.php';
 }
 
+use App\Controllers\ApprovalController;
 use App\Controllers\AuditLogController;
 use App\Controllers\AuthController;
 use App\Controllers\BiddingController;
@@ -35,8 +36,11 @@ use App\Controllers\ProductController;
 use App\Controllers\SalesController;
 use App\Controllers\SalesOrderM4Controller;
 use App\Controllers\ScrapController;
+use App\Controllers\SiteAssetController;
 use App\Controllers\SiteSettingsController;
+use App\Controllers\Ss8Controller;
 use App\Controllers\TablePreferenceController;
+use App\Controllers\TelemetryController;
 use App\Core\Middleware\AuthMiddleware;
 use App\Core\Middleware\CasbinMiddleware;
 use App\Core\Middleware\CorsMiddleware;
@@ -223,10 +227,53 @@ $router->post('/api/scrap', [ScrapController::class, 'store'], $authAndRbac);
 // Dashboard
 $router->get('/api/dashboard', [DashboardController::class, 'index'], $authAndRbac);
 
+// Shared Service 8 (SS8): Metrics Catalogue, Cockpits, 35 Reports Engine & RP-01/RP-02 Briefings
+$router->get('/api/ss8/metrics', [Ss8Controller::class, 'getMetrics'], $authAndRbac);
+$router->post('/api/ss8/metrics', [Ss8Controller::class, 'upsertMetric'], $authAndRbac);
+$router->get('/api/ss8/cockpits/{roleType}', [Ss8Controller::class, 'getCockpit'], $authAndRbac);
+$router->put('/api/ss8/layouts/{layoutId}', [Ss8Controller::class, 'saveLayoutPanel'], $authAndRbac);
+$router->post('/api/ss8/layouts', [Ss8Controller::class, 'saveLayoutPanel'], $authAndRbac);
+$router->get('/api/ss8/reports/views', [Ss8Controller::class, 'listReportViews'], $authAndRbac);
+$router->post('/api/ss8/reports/views', [Ss8Controller::class, 'saveReportView'], $authAndRbac);
+$router->delete('/api/ss8/reports/views/{viewId}', [Ss8Controller::class, 'deleteReportView'], $authAndRbac);
+$router->get('/api/ss8/reports/run', [Ss8Controller::class, 'runReport'], $authAndRbac);
+$router->post('/api/ss8/reports/run', [Ss8Controller::class, 'runReport'], $authAndRbac);
+$router->post('/api/ss8/reports/dispatch', [Ss8Controller::class, 'dispatchReport'], $authAndRbac);
+$router->get('/api/ss8/dispatch-logs', [Ss8Controller::class, 'getDispatchLogs'], $authAndRbac);
+$router->get('/api/ss8/whatsapp-briefing', [Ss8Controller::class, 'getWhatsAppBriefing'], $authAndRbac);
+$router->post('/api/ss8/whatsapp-briefing/send', [Ss8Controller::class, 'sendWhatsAppBriefing'], $authAndRbac);
+
+// Module 01: Customer Sites, Multi-Asset Matrix, Engineer Mapping, Bulk Import & Temp Sites
+$router->get('/api/sites/form-metadata', [SiteAssetController::class, 'formMetadata'], $authAndRbac);
+$router->get('/api/sites/lookup-atm', [SiteAssetController::class, 'lookupAtm'], $authAndRbac);
+$router->get('/api/sites', [SiteAssetController::class, 'listSites'], $authAndRbac);
+$router->post('/api/sites', [SiteAssetController::class, 'createSite'], $authAndRbac);
+$router->post('/api/sites/bulk-import', [SiteAssetController::class, 'bulkImport'], $authAndRbac);
+$router->get('/api/sites/{id}', [SiteAssetController::class, 'getSite'], $authAndRbac);
+$router->post('/api/sites/{id}/toggle-active', [SiteAssetController::class, 'toggleSiteStatus'], $authAndRbac);
+$router->post('/api/sites/{id}/assets', [SiteAssetController::class, 'addAsset'], $authAndRbac);
+$router->post('/api/sites/{id}/engineers', [SiteAssetController::class, 'assignEngineer'], $authAndRbac);
+$router->get('/api/temp-sites', [SiteAssetController::class, 'listTempSites'], $authAndRbac);
+$router->post('/api/temp-sites', [SiteAssetController::class, 'createTempSite'], $authAndRbac);
+$router->post('/api/temp-sites/{id}/convert', [SiteAssetController::class, 'convertTempSite'], $authAndRbac);
+$router->post('/api/temp-sites/{id}/close', [SiteAssetController::class, 'closeTempSite'], $authAndRbac);
+
+// Module 05 (SS3): Universal Approval Engine, 12 Delegation Chains, HR Leave Gate & Escalation
+$router->get('/api/approvals', [ApprovalController::class, 'listInbox'], $authAndRbac);
+$router->post('/api/approvals', [ApprovalController::class, 'submitRequest'], $authAndRbac);
+$router->post('/api/approvals/escalate-timeouts', [ApprovalController::class, 'escalateTimeouts'], $authAndRbac);
+$router->get('/api/approvals/chains', [ApprovalController::class, 'listChains'], $authAndRbac);
+$router->put('/api/approvals/chains/{chainCode}', [ApprovalController::class, 'updateChain'], $authAndRbac);
+$router->get('/api/approvals/leaves', [ApprovalController::class, 'listLeaves'], $authAndRbac);
+$router->post('/api/approvals/leaves', [ApprovalController::class, 'saveLeave'], $authAndRbac);
+$router->get('/api/approvals/{requestId}', [ApprovalController::class, 'showRequest'], $authAndRbac);
+$router->post('/api/approvals/{requestId}/decide', [ApprovalController::class, 'decideRequest'], $authAndRbac);
+
 // Products
 $router->get('/api/products', [ProductController::class, 'index'], $authAndRbac);
 $router->get('/api/products/{id}', [ProductController::class, 'show'], $authAndRbac);
 $router->get('/api/products/{id}/audit', [ProductController::class, 'auditTimeline'], $authAndRbac);
+$router->get('/api/products/{id}/price-history', [ProductController::class, 'priceHistory'], $authAndRbac);
 $router->post('/api/products', [ProductController::class, 'store'], $authAndRbac);
 $router->put('/api/products/{id}', [ProductController::class, 'update'], $authAndRbac);
 $router->patch('/api/products/{id}/stock', [ProductController::class, 'adjustStock'], $authAndRbac);
@@ -252,8 +299,15 @@ $router->get('/api/invoices/{id}', [InvoiceController::class, 'show'], $authAndR
 $router->post('/api/invoices', [InvoiceController::class, 'generate'], $authAndRbac);
 $router->post('/api/invoices/{id}/pay', [InvoiceController::class, 'pay'], $authAndRbac);
 
-// Audit Logs
+// Audit Logs & Full-Stack Observability / Download Telemetry
 $router->get('/api/audit-logs', [AuditLogController::class, 'index'], $authAndRbac);
+$router->get('/api/audit-logs/verify', [TelemetryController::class, 'verifyAuditChain'], $authAndRbac);
+$router->post('/api/telemetry/events', [TelemetryController::class, 'ingestEvents'], [AuthMiddleware::class]);
+$router->post('/api/telemetry/downloads', [TelemetryController::class, 'logDownload'], [AuthMiddleware::class]);
+$router->get('/api/telemetry/overview', [TelemetryController::class, 'overview'], $authAndRbac);
+$router->get('/api/telemetry/api-logs', [TelemetryController::class, 'apiLogs'], $authAndRbac);
+$router->get('/api/telemetry/ui-events', [TelemetryController::class, 'uiEvents'], $authAndRbac);
+$router->get('/api/telemetry/downloads', [TelemetryController::class, 'downloadLogs'], $authAndRbac);
 
 // Module 11: Inventory, Warehouse, Dispatch, Logistics & Freight (M5 + FR)
 $router->get('/api/inventory/overview', [InventoryController::class, 'getOverview'], $authAndRbac);

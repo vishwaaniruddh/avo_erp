@@ -23,6 +23,7 @@ import { formatCurrency, formatDate } from '@/lib/utils'
 import { M4_SUPPLY_TYPE_LIST, M4_HOLD_REASON_LABELS, getSupplyTypeMeta } from './m4Constants'
 import type { CreditScreeningResult, Customer, Order } from '@/types'
 
+import { Select } from '@/components/ui/searchable-select'
 interface M4CreditHoldWatchlistTabProps {
   onOpenCfoOverride: (order: Order) => void
   onOpenPlaceHold: (order: Order) => void
@@ -104,7 +105,7 @@ export function M4CreditHoldWatchlistTab({
           <form onSubmit={handleSimulate} className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
             <div className="space-y-1">
               <Label htmlFor={custSelectId}>Customer Account *</Label>
-              <select
+              <Select
                 id={custSelectId}
                 value={simCustomerId}
                 onChange={(e) => setSimCustomerId(Number(e.target.value))}
@@ -116,12 +117,12 @@ export function M4CreditHoldWatchlistTab({
                     {c.name} {c.company ? `(${c.company})` : ''}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
 
             <div className="space-y-1">
               <Label htmlFor={typeSelectId}>Supply Type Classification</Label>
-              <select
+              <Select
                 id={typeSelectId}
                 value={simSupplyType}
                 onChange={(e) => setSimSupplyType(e.target.value)}
@@ -132,7 +133,7 @@ export function M4CreditHoldWatchlistTab({
                     {st.label}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
 
             <div className="space-y-1">

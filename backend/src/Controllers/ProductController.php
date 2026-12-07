@@ -99,6 +99,9 @@ class ProductController extends BaseController
             'reference_id' => $request->input('reference_id'),
             'source_location' => $request->input('source_location'),
             'destination_location' => $request->input('destination_location'),
+            'new_cost_price' => $request->input('new_cost_price'),
+            'new_selling_price' => $request->input('new_selling_price'),
+            'price_mode' => $request->input('price_mode', 'latest_batch'),
         ];
 
         if ($delta === 0) {
@@ -126,6 +129,17 @@ class ProductController extends BaseController
         try {
             $timeline = InventoryAuditService::getProductTimeline($id, $request->getUser() ?? []);
             $this->ok($timeline, 'Product stock audit timeline fetched');
+        } catch (RuntimeException $e) {
+            $this->notFound($e->getMessage());
+        }
+    }
+
+    public function priceHistory(Request $request): void
+    {
+        $id = (int) $request->param('id');
+        try {
+            $rows = ProductService::getPriceHistory($id);
+            $this->ok($rows, 'Product price history fetched');
         } catch (RuntimeException $e) {
             $this->notFound($e->getMessage());
         }

@@ -398,8 +398,10 @@ class OrderService
         }
 
         if (!empty($search)) {
-            $where .= ' AND (order_number LIKE :search OR customer_name LIKE :search)';
-            $params[':search'] = "%{$search}%";
+            $term = "%{$search}%";
+            $where .= ' AND (order_number LIKE :search_ord OR customer_name LIKE :search_cust)';
+            $params[':search_ord'] = $term;
+            $params[':search_cust'] = $term;
         }
 
         return Order::paginate($page, $limit, $where, $params, 'id DESC');

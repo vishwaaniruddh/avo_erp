@@ -55,6 +55,9 @@ export function ViewQuotationPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['sales-quotes'] })
       queryClient.invalidateQueries({ queryKey: ['sales-quote-detail', quoteId] })
+      queryClient.invalidateQueries({ queryKey: ['sales-milestones'] })
+      queryClient.invalidateQueries({ queryKey: ['sales-leads'] })
+      queryClient.invalidateQueries({ queryKey: ['orders'] })
     },
   })
 

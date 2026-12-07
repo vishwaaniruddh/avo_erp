@@ -16,6 +16,7 @@ import {
   Truck,
 } from 'lucide-react'
 import { customerApi, inventoryApi, invoiceApi, mastersApi, orderApi } from '@/api/services'
+import { trackDownload } from '@/lib/telemetry'
 import { useSiteSettingsStore } from '@/store/siteSettingsStore'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -32,12 +33,14 @@ import type {
   EquipmentFatCategory,
   Invoice,
   Order,
+  StateMaster,
   TrackingMilestone,
   WarehouseDispatch,
   WarehouseHub,
   ZoneMaster,
 } from '@/types'
 
+import { Select } from '@/components/ui/searchable-select'
 export function InventoryDispatchPage() {
   const queryClient = useQueryClient()
   const baseId = useId()
@@ -58,6 +61,7 @@ export function InventoryDispatchPage() {
   const [orderNumber, setOrderNumber] = useState('')
   const [destCity, setDestCity] = useState('')
   const [destState, setDestState] = useState('')
+  const [destStateId, setDestStateId] = useState('')
   const [destZoneId, setDestZoneId] = useState('')
   const [eqCategory, setEqCategory] = useState<EquipmentFatCategory>('IN_HOUSE')
   const [creditHoldDays, setCreditHoldDays] = useState('')
@@ -101,14 +105,20 @@ export function InventoryDispatchPage() {
   const { data: couriers = [] } = useQuery<CourierMaster[]>({
     queryKey: ['masters-couriers'],
     queryFn: () => mastersApi.getCouriers(),
+    enabled: Boolean(dispatchTarget),
+    staleTime: 300000,
   })
   const { data: zones = [] } = useQuery<ZoneMaster[]>({
     queryKey: ['masters-zones'],
     queryFn: () => mastersApi.getZones(),
+    enabled: isNewOpen,
+    staleTime: 300000,
   })
   const { data: rawCustomers } = useQuery({
     queryKey: ['customers-all'],
     queryFn: () => customerApi.getAll({ all: true }),
+    enabled: isNewOpen,
+    staleTime: 60000,
   })
   const customers: Customer[] = useMemo(
     () => (Array.isArray(rawCustomers) ? rawCustomers : (rawCustomers as any)?.data || []),
@@ -117,18 +127,31 @@ export function InventoryDispatchPage() {
   const { data: ordersRes } = useQuery({
     queryKey: ['orders-for-dispatch'],
     queryFn: () => orderApi.getAll({ page: 1, limit: 100 }),
+    enabled: isNewOpen,
+    staleTime: 60000,
   })
   const orders: Order[] = useMemo(() => ordersRes?.data || [], [ordersRes])
 
   const { data: invoicesRes } = useQuery({
     queryKey: ['invoices-for-dispatch'],
     queryFn: () => invoiceApi.getAll({ page: 1, limit: 100 }),
+    enabled: isNewOpen,
+    staleTime: 60000,
   })
   const invoices: Invoice[] = useMemo(() => invoicesRes?.data || [], [invoicesRes])
 
+  const { data: states = [] } = useQuery<StateMaster[]>({
+    queryKey: ['masters-states-dispatch'],
+    queryFn: () => mastersApi.getStates(),
+    enabled: isNewOpen,
+    staleTime: 300000,
+  })
+
   const { data: rawCities } = useQuery({
-    queryKey: ['masters-cities-all'],
-    queryFn: () => mastersApi.getCities(),
+    queryKey: ['masters-cities-by-state', destStateId],
+    queryFn: () => mastersApi.getCities({ state_id: Number(destStateId) }),
+    enabled: isNewOpen && Boolean(destStateId),
+    staleTime: 300000,
   })
   const cities: CityMaster[] = useMemo(
     () => (Array.isArray(rawCities) ? rawCities : (rawCities as any)?.data || []),
@@ -232,6 +255,7 @@ export function InventoryDispatchPage() {
             setSelectedOrderId('')
             setSelectedCustomerId('')
             setDestZoneId('')
+            setDestStateId('')
             setDestCity('')
             setDestState('')
             setCustomerName('')
@@ -337,7 +361,7 @@ export function InventoryDispatchPage() {
               className="h-8 pl-8 text-xs bg-zinc-50/60"
             />
           </div>
-          <select
+          <Select
             aria-label="Filter by dispatch status"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
@@ -350,7 +374,7 @@ export function InventoryDispatchPage() {
             <option value="In_Transit">In_Transit</option>
             <option value="Delayed_Alert">Delayed_Alert</option>
             <option value="Delivered">Delivered</option>
-          </select>
+          </Select>
         </CardContent>
       </Card>
 
@@ -568,23 +592,23 @@ export function InventoryDispatchPage() {
           <div className="grid grid-cols-2 gap-2">
             <div>
               <Label htmlFor={`${baseId}-src`} className="text-xs">Source Stream</Label>
-              <select id={`${baseId}-src`} value={sourceSystem} onChange={(e) => setSourceSystem(e.target.value as any)} className="w-full h-8 px-2 text-xs rounded-md border border-zinc-200 mt-1">
+              <Select id={`${baseId}-src`} value={sourceSystem} onChange={(e) => setSourceSystem(e.target.value as any)} className="w-full h-8 px-2 text-xs rounded-md border border-zinc-200 mt-1">
                 <option value="ERP_SO">ERP Confirmed Sales Order</option>
                 <option value="TALLY_API">TALLY_API Invoice Stream (WH-11)</option>
-              </select>
+              </Select>
             </div>
             <div>
               <Label htmlFor={`${baseId}-wh`} className="text-xs">Dispatch Warehouse *</Label>
-              <select id={`${baseId}-wh`} value={whId} onChange={(e) => setWhId(e.target.value)} className="w-full h-8 px-2 text-xs rounded-md border border-zinc-200 mt-1" required>
+              <Select id={`${baseId}-wh`} value={whId} onChange={(e) => setWhId(e.target.value)} className="w-full h-8 px-2 text-xs rounded-md border border-zinc-200 mt-1" required>
                 <option value="">-- Select Warehouse --</option>
                 {warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
-              </select>
+              </Select>
             </div>
           </div>
           {orders.length > 0 && (
             <div>
               <Label htmlFor={`${baseId}-ordpick`} className="text-xs">Link Database Sales Order (Optional Autofill)</Label>
-              <select
+              <Select
                 id={`${baseId}-ordpick`}
                 value={selectedOrderId}
                 onChange={(e) => {
@@ -607,13 +631,13 @@ export function InventoryDispatchPage() {
                     {o.order_number} — {o.customer_name} ({o.status})
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
           )}
           <div className="grid grid-cols-2 gap-2">
             <div>
               <Label htmlFor={`${baseId}-custpick`} className="text-xs">Customer from Masters DB</Label>
-              <select
+              <Select
                 id={`${baseId}-custpick`}
                 value={selectedCustomerId}
                 onChange={(e) => {
@@ -630,16 +654,16 @@ export function InventoryDispatchPage() {
                 {customers.map((c) => (
                   <option key={c.id} value={c.id}>{c.company || c.name}</option>
                 ))}
-              </select>
+              </Select>
             </div>
             <div>
               <Label htmlFor={`${baseId}-cat`} className="text-xs">Equipment FAT Category</Label>
-              <select id={`${baseId}-cat`} value={eqCategory} onChange={(e) => setEqCategory(e.target.value as EquipmentFatCategory)} className="w-full h-8 px-2 text-xs rounded-md border border-zinc-200 mt-1">
+              <Select id={`${baseId}-cat`} value={eqCategory} onChange={(e) => setEqCategory(e.target.value as EquipmentFatCategory)} className="w-full h-8 px-2 text-xs rounded-md border border-zinc-200 mt-1">
                 <option value="IN_HOUSE">IN_HOUSE UPS (100% FAT)</option>
                 <option value="BATTERY">BATTERY Bank (100% FAT)</option>
                 <option value="THIRD_PARTY">THIRD_PARTY (10% Sample)</option>
                 <option value="SPARES">SPARES (Standard Check)</option>
-              </select>
+              </Select>
             </div>
           </div>
           <div>
@@ -659,39 +683,54 @@ export function InventoryDispatchPage() {
               <Input id={`${baseId}-so`} value={orderNumber} onChange={(e) => setOrderNumber(e.target.value)} placeholder="Enter SO number" className="h-8 text-xs font-mono mt-1" />
             </div>
           </div>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+            <div>
+              <Label htmlFor={`${baseId}-state`} className="text-xs">Destination State</Label>
+              <Select
+                id={`${baseId}-state`}
+                value={destStateId}
+                onChange={(e) => {
+                  const sid = e.target.value
+                  const st = states.find((s) => String(s.id) === sid)
+                  setDestStateId(sid)
+                  setDestState(st?.name || '')
+                  setDestCity('')
+                  if (st?.zone_id) setDestZoneId(String(st.zone_id))
+                }}
+                options={[
+                  { value: '', label: '-- Select State --' },
+                  ...states.map((s) => ({ value: String(s.id), label: s.name })),
+                ]}
+              />
+            </div>
             <div>
               <Label htmlFor={`${baseId}-city`} className="text-xs">Destination City</Label>
-              <Input
+              <Select
                 id={`${baseId}-city`}
-                list={`${baseId}-city-list`}
                 value={destCity}
+                disabled={!destStateId}
                 onChange={(e) => {
-                  const val = e.target.value
-                  setDestCity(val)
-                  const match = cities.find((c) => c.name.toLowerCase() === val.trim().toLowerCase())
-                  if (match) {
-                    if (match.state_name) setDestState(match.state_name)
-                    if (match.zone_id) setDestZoneId(String(match.zone_id))
-                  }
+                  const cname = e.target.value
+                  setDestCity(cname)
+                  const match = cities.find((c) => c.name === cname)
+                  if (match?.zone_id) setDestZoneId(String(match.zone_id))
                 }}
-                placeholder="City from Masters DB"
-                className="h-8 text-xs mt-1"
+                options={[
+                  { value: '', label: destStateId ? '-- Select City --' : '-- Select State First --' },
+                  ...cities.map((c) => ({ value: c.name, label: c.name })),
+                ]}
               />
-              <datalist id={`${baseId}-city-list`}>
-                {cities.slice(0, 150).map((c) => <option key={c.id} value={c.name} />)}
-              </datalist>
             </div>
             <div>
               <Label htmlFor={`${baseId}-zone`} className="text-xs">Destination Zone</Label>
-              <select id={`${baseId}-zone`} value={destZoneId} onChange={(e) => setDestZoneId(e.target.value)} className="w-full h-8 px-2 text-xs rounded-md border border-zinc-200 mt-1">
+              <Select id={`${baseId}-zone`} value={destZoneId} onChange={(e) => setDestZoneId(e.target.value)}>
                 <option value="">-- Select Zone --</option>
                 {zones.map((z) => <option key={z.id} value={z.id}>{z.name}</option>)}
-              </select>
+              </Select>
             </div>
             <div>
               <Label htmlFor={`${baseId}-hold`} className="text-xs">Credit Hold Days</Label>
-              <Input id={`${baseId}-hold`} type="number" min="0" value={creditHoldDays} onChange={(e) => setCreditHoldDays(e.target.value)} placeholder="0" className="h-8 text-xs mt-1" />
+              <Input id={`${baseId}-hold`} type="number" min="0" value={creditHoldDays} onChange={(e) => setCreditHoldDays(e.target.value)} placeholder="0" className="h-8 text-xs" />
             </div>
           </div>
           <DialogFooter>
@@ -796,10 +835,10 @@ export function InventoryDispatchPage() {
         >
           <div>
             <Label htmlFor={`${baseId}-cour`} className="text-xs">Courier / Transporter *</Label>
-            <select id={`${baseId}-cour`} value={courierId} onChange={(e) => setCourierId(e.target.value)} className="w-full h-8 px-2 text-xs rounded-md border border-zinc-200 mt-1" required>
+            <Select id={`${baseId}-cour`} value={courierId} onChange={(e) => setCourierId(e.target.value)} className="w-full h-8 px-2 text-xs rounded-md border border-zinc-200 mt-1" required>
               <option value="">-- Select Courier Partner --</option>
               {couriers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
+            </Select>
           </div>
           <div className="grid grid-cols-2 gap-2">
             <div>
@@ -921,7 +960,20 @@ export function InventoryDispatchPage() {
         )}
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => setDcPreviewTarget(null)}>Close</Button>
-          <Button type="button" onClick={() => window.print()}>
+          <Button
+            type="button"
+            onClick={() => {
+              trackDownload({
+                source_screen: '/inventory/dispatch',
+                download_type: 'CHALLAN_PRINT',
+                reference_code: dcPreviewTarget?.dispatch_number || 'DC',
+                filename: `${dcPreviewTarget?.dc_number || dcPreviewTarget?.dispatch_number || 'challan'}.pdf`,
+                file_format: 'PDF_PRINT',
+                row_or_byte_count: 1,
+              })
+              window.print()
+            }}
+          >
             <Printer className="w-3.5 h-3.5 mr-1.5" /> Print Challan PDF
           </Button>
         </DialogFooter>

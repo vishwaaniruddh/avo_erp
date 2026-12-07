@@ -39,6 +39,7 @@ import type {
   ZoneMaster,
 } from '@/types'
 
+import { Select } from '@/components/ui/searchable-select'
 const BIN_META: Record<StockBinType, { label: string; tone: string }> = {
   GOOD_STOCK: { label: 'GOOD_STOCK', tone: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
   NEED_TO_REPAIR: { label: 'NEED_TO_REPAIR', tone: 'bg-amber-50 text-amber-800 border-amber-200' },
@@ -158,16 +159,22 @@ export function InventoryBinsFatPage() {
   const { data: users = [] } = useQuery<User[]>({
     queryKey: ['identity-users'],
     queryFn: identityApi.getUsers,
+    enabled: isIssueOpen,
+    staleTime: 60000,
   })
 
   const { data: zones = [] } = useQuery<ZoneMaster[]>({
     queryKey: ['masters-zones'],
     queryFn: () => mastersApi.getZones(),
+    enabled: isWhOpen,
+    staleTime: 300000,
   })
 
   const { data: rawStates } = useQuery({
     queryKey: ['masters-states-all'],
     queryFn: () => mastersApi.getStates(),
+    enabled: isWhOpen,
+    staleTime: 300000,
   })
   const states: StateMaster[] = useMemo(
     () => (Array.isArray(rawStates) ? rawStates : (rawStates as any)?.data || []),
@@ -176,7 +183,9 @@ export function InventoryBinsFatPage() {
 
   const { data: rawCities } = useQuery({
     queryKey: ['masters-cities-all', whStateId],
-    queryFn: () => mastersApi.getCities(whStateId ? { state_id: Number(whStateId) } : undefined),
+    queryFn: () => mastersApi.getCities({ state_id: Number(whStateId) }),
+    enabled: isWhOpen && Boolean(whStateId),
+    staleTime: 300000,
   })
   const cities: CityMaster[] = useMemo(
     () => (Array.isArray(rawCities) ? rawCities : (rawCities as any)?.data || []),
@@ -498,7 +507,7 @@ export function InventoryBinsFatPage() {
                   className="h-8 pl-8 text-xs bg-zinc-50/60"
                 />
               </div>
-              <select
+              <Select
                 aria-label="Filter by warehouse hub"
                 value={whFilter}
                 onChange={(e) => setWhFilter(e.target.value)}
@@ -510,8 +519,8 @@ export function InventoryBinsFatPage() {
                     {w.name}
                   </option>
                 ))}
-              </select>
-              <select
+              </Select>
+              <Select
                 aria-label="Filter by bin type"
                 value={binFilter}
                 onChange={(e) => setBinFilter(e.target.value)}
@@ -522,7 +531,7 @@ export function InventoryBinsFatPage() {
                 <option value="NEED_TO_REPAIR">NEED_TO_REPAIR</option>
                 <option value="SCRAP_STOCK">SCRAP_STOCK</option>
                 <option value="STANDBY_BUFFER">STANDBY_BUFFER</option>
-              </select>
+              </Select>
             </CardContent>
           </Card>
 
@@ -885,24 +894,24 @@ export function InventoryBinsFatPage() {
         >
           <div>
             <Label htmlFor={`${baseId}-adj-wh`} className="text-xs">Warehouse Hub *</Label>
-            <select id={`${baseId}-adj-wh`} value={adjWhId} onChange={(e) => setAdjWhId(e.target.value)} className="w-full h-8 px-2 text-xs rounded-md border border-zinc-200 mt-1" required>
+            <Select id={`${baseId}-adj-wh`} value={adjWhId} onChange={(e) => setAdjWhId(e.target.value)} className="w-full h-8 px-2 text-xs rounded-md border border-zinc-200 mt-1" required>
               <option value="">-- Select Warehouse --</option>
               {warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
-            </select>
+            </Select>
           </div>
           <div>
             <Label htmlFor={`${baseId}-adj-prod`} className="text-xs">Product / SKU *</Label>
-            <select id={`${baseId}-adj-prod`} value={adjProductId} onChange={(e) => setAdjProductId(e.target.value)} className="w-full h-8 px-2 text-xs rounded-md border border-zinc-200 mt-1" required>
+            <Select id={`${baseId}-adj-prod`} value={adjProductId} onChange={(e) => setAdjProductId(e.target.value)} className="w-full h-8 px-2 text-xs rounded-md border border-zinc-200 mt-1" required>
               <option value="">-- Select Product --</option>
               {products.map((p) => <option key={p.id} value={p.id}>{p.sku} — {p.name}</option>)}
-            </select>
+            </Select>
           </div>
           <div className="grid grid-cols-2 gap-2">
             <div>
               <Label htmlFor={`${baseId}-adj-bin`} className="text-xs">Target Bin</Label>
-              <select id={`${baseId}-adj-bin`} value={adjBin} onChange={(e) => setAdjBin(e.target.value as StockBinType)} className="w-full h-8 px-2 text-xs rounded-md border border-zinc-200 mt-1">
+              <Select id={`${baseId}-adj-bin`} value={adjBin} onChange={(e) => setAdjBin(e.target.value as StockBinType)} className="w-full h-8 px-2 text-xs rounded-md border border-zinc-200 mt-1">
                 {Object.keys(BIN_META).map((b) => <option key={b} value={b}>{b}</option>)}
-              </select>
+              </Select>
             </div>
             <div>
               <Label htmlFor={`${baseId}-adj-delta`} className="text-xs">Quantity Delta (+/-) *</Label>
@@ -944,39 +953,39 @@ export function InventoryBinsFatPage() {
           <div className="grid grid-cols-2 gap-2">
             <div>
               <Label htmlFor={`${baseId}-req-wh`} className="text-xs">Warehouse Hub *</Label>
-              <select id={`${baseId}-req-wh`} value={reqWhId} onChange={(e) => setReqWhId(e.target.value)} className="w-full h-8 px-2 text-xs rounded-md border border-zinc-200 mt-1" required>
+              <Select id={`${baseId}-req-wh`} value={reqWhId} onChange={(e) => setReqWhId(e.target.value)} className="w-full h-8 px-2 text-xs rounded-md border border-zinc-200 mt-1" required>
                 <option value="">-- Select Warehouse --</option>
                 {warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
-              </select>
+              </Select>
             </div>
             <div>
               <Label htmlFor={`${baseId}-req-type`} className="text-xs">Request Type</Label>
-              <select id={`${baseId}-req-type`} value={reqType} onChange={(e) => setReqType(e.target.value)} className="w-full h-8 px-2 text-xs rounded-md border border-zinc-200 mt-1">
+              <Select id={`${baseId}-req-type`} value={reqType} onChange={(e) => setReqType(e.target.value)} className="w-full h-8 px-2 text-xs rounded-md border border-zinc-200 mt-1">
                 <option value="BIN_TRANSFER">BIN_TRANSFER (e.g. Repair → Good)</option>
                 <option value="DISCREPANCY">DISCREPANCY (Cycle Count +/-)</option>
-              </select>
+              </Select>
             </div>
           </div>
           <div>
             <Label htmlFor={`${baseId}-req-prod`} className="text-xs">Product *</Label>
-            <select id={`${baseId}-req-prod`} value={reqProdId} onChange={(e) => setReqProdId(e.target.value)} className="w-full h-8 px-2 text-xs rounded-md border border-zinc-200 mt-1" required>
+            <Select id={`${baseId}-req-prod`} value={reqProdId} onChange={(e) => setReqProdId(e.target.value)} className="w-full h-8 px-2 text-xs rounded-md border border-zinc-200 mt-1" required>
               <option value="">-- Select Product --</option>
               {products.map((p) => <option key={p.id} value={p.id}>{p.sku} — {p.name}</option>)}
-            </select>
+            </Select>
           </div>
           <div className="grid grid-cols-3 gap-2">
             <div>
               <Label htmlFor={`${baseId}-req-from`} className="text-xs">From Bin</Label>
-              <select id={`${baseId}-req-from`} value={reqFromBin} onChange={(e) => setReqFromBin(e.target.value as StockBinType)} className="w-full h-8 px-2 text-xs rounded-md border border-zinc-200 mt-1">
+              <Select id={`${baseId}-req-from`} value={reqFromBin} onChange={(e) => setReqFromBin(e.target.value as StockBinType)} className="w-full h-8 px-2 text-xs rounded-md border border-zinc-200 mt-1">
                 {Object.keys(BIN_META).map((b) => <option key={b} value={b}>{b}</option>)}
-              </select>
+              </Select>
             </div>
             {reqType === 'BIN_TRANSFER' && (
               <div>
                 <Label htmlFor={`${baseId}-req-to`} className="text-xs">To Bin</Label>
-                <select id={`${baseId}-req-to`} value={reqToBin} onChange={(e) => setReqToBin(e.target.value as StockBinType)} className="w-full h-8 px-2 text-xs rounded-md border border-zinc-200 mt-1">
+                <Select id={`${baseId}-req-to`} value={reqToBin} onChange={(e) => setReqToBin(e.target.value as StockBinType)} className="w-full h-8 px-2 text-xs rounded-md border border-zinc-200 mt-1">
                   {Object.keys(BIN_META).map((b) => <option key={b} value={b}>{b}</option>)}
-                </select>
+                </Select>
               </div>
             )}
             <div>
@@ -1017,25 +1026,25 @@ export function InventoryBinsFatPage() {
         >
           <div>
             <Label htmlFor={`${baseId}-iss-wh`} className="text-xs">Issuing Hub *</Label>
-            <select id={`${baseId}-iss-wh`} value={issWhId} onChange={(e) => setIssWhId(e.target.value)} className="w-full h-8 px-2 text-xs rounded-md border border-zinc-200 mt-1" required>
+            <Select id={`${baseId}-iss-wh`} value={issWhId} onChange={(e) => setIssWhId(e.target.value)} className="w-full h-8 px-2 text-xs rounded-md border border-zinc-200 mt-1" required>
               <option value="">-- Select Issuing Warehouse --</option>
               {warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
-            </select>
+            </Select>
           </div>
           <div>
             <Label htmlFor={`${baseId}-iss-eng`} className="text-xs">Technician / Engineer *</Label>
-            <select id={`${baseId}-iss-eng`} value={issEngId} onChange={(e) => setIssEngId(e.target.value)} className="w-full h-8 px-2 text-xs rounded-md border border-zinc-200 mt-1" required>
+            <Select id={`${baseId}-iss-eng`} value={issEngId} onChange={(e) => setIssEngId(e.target.value)} className="w-full h-8 px-2 text-xs rounded-md border border-zinc-200 mt-1" required>
               <option value="">-- Select Engineer from Users DB --</option>
               {users.map((u) => <option key={u.id} value={u.id}>{u.name} ({u.role_type})</option>)}
-            </select>
+            </Select>
           </div>
           <div className="grid grid-cols-3 gap-2">
             <div className="col-span-2">
               <Label htmlFor={`${baseId}-iss-prod`} className="text-xs">Spare Part / Item *</Label>
-              <select id={`${baseId}-iss-prod`} value={issProdId} onChange={(e) => setIssProdId(e.target.value)} className="w-full h-8 px-2 text-xs rounded-md border border-zinc-200 mt-1" required>
+              <Select id={`${baseId}-iss-prod`} value={issProdId} onChange={(e) => setIssProdId(e.target.value)} className="w-full h-8 px-2 text-xs rounded-md border border-zinc-200 mt-1" required>
                 <option value="">-- Select Product --</option>
                 {products.map((p) => <option key={p.id} value={p.id}>{p.sku} — {p.name}</option>)}
-              </select>
+              </Select>
             </div>
             <div>
               <Label htmlFor={`${baseId}-iss-qty`} className="text-xs">Qty *</Label>
@@ -1128,10 +1137,10 @@ export function InventoryBinsFatPage() {
           <div className="grid grid-cols-2 gap-2">
             <div>
               <Label htmlFor={`${baseId}-fat-dec`} className="text-xs">QA Decision</Label>
-              <select id={`${baseId}-fat-dec`} value={fatDecision} onChange={(e) => setFatDecision(e.target.value as 'PASS' | 'FAIL')} className="w-full h-8 px-2 text-xs rounded-md border border-zinc-200 mt-1">
+              <Select id={`${baseId}-fat-dec`} value={fatDecision} onChange={(e) => setFatDecision(e.target.value as 'PASS' | 'FAIL')} className="w-full h-8 px-2 text-xs rounded-md border border-zinc-200 mt-1">
                 <option value="PASS">PASS (Clear for Packing)</option>
                 <option value="FAIL">FAIL (Move to NEED_TO_REPAIR)</option>
-              </select>
+              </Select>
             </div>
             <div>
               <Label htmlFor={`${baseId}-fat-ser`} className="text-xs">Unit Serial #</Label>
@@ -1205,11 +1214,11 @@ export function InventoryBinsFatPage() {
             </div>
             <div>
               <Label htmlFor={`${baseId}-whtype`} className="text-xs">Hub Classification</Label>
-              <select id={`${baseId}-whtype`} value={whType} onChange={(e) => setWhType(e.target.value as any)} className="w-full h-8 px-2 text-xs rounded-md border border-zinc-200 mt-1">
+              <Select id={`${baseId}-whtype`} value={whType} onChange={(e) => setWhType(e.target.value as any)} className="w-full h-8 px-2 text-xs rounded-md border border-zinc-200 mt-1">
                 <option value="Factory_Hub">Factory_Hub</option>
                 <option value="Regional_Hub">Regional_Hub</option>
                 <option value="Branch_Store">Branch_Store</option>
-              </select>
+              </Select>
             </div>
           </div>
           <div>
@@ -1219,14 +1228,14 @@ export function InventoryBinsFatPage() {
           <div className="grid grid-cols-3 gap-2">
             <div>
               <Label htmlFor={`${baseId}-whz`} className="text-xs">Zone</Label>
-              <select id={`${baseId}-whz`} value={whZoneId} onChange={(e) => setWhZoneId(e.target.value)} className="w-full h-8 px-2 text-xs rounded-md border border-zinc-200 mt-1">
+              <Select id={`${baseId}-whz`} value={whZoneId} onChange={(e) => setWhZoneId(e.target.value)} className="w-full h-8 px-2 text-xs rounded-md border border-zinc-200 mt-1">
                 <option value="">Select Zone</option>
                 {zones.map((z) => <option key={z.id} value={z.id}>{z.name}</option>)}
-              </select>
+              </Select>
             </div>
             <div>
               <Label htmlFor={`${baseId}-whs`} className="text-xs">State</Label>
-              <select
+              <Select
                 id={`${baseId}-whs`}
                 value={whStateId}
                 onChange={(e) => {
@@ -1237,14 +1246,14 @@ export function InventoryBinsFatPage() {
               >
                 <option value="">Select State</option>
                 {states.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-              </select>
+              </Select>
             </div>
             <div>
               <Label htmlFor={`${baseId}-whc`} className="text-xs">City</Label>
-              <select id={`${baseId}-whc`} value={whCityId} onChange={(e) => setWhCityId(e.target.value)} className="w-full h-8 px-2 text-xs rounded-md border border-zinc-200 mt-1">
+              <Select id={`${baseId}-whc`} value={whCityId} onChange={(e) => setWhCityId(e.target.value)} className="w-full h-8 px-2 text-xs rounded-md border border-zinc-200 mt-1">
                 <option value="">Select City</option>
                 {cities.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
+              </Select>
             </div>
           </div>
           <div className="grid grid-cols-3 gap-2">

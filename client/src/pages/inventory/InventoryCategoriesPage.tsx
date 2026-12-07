@@ -25,6 +25,7 @@ import { useClientPagination } from '@/hooks/useClientPagination'
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import type { ProductCategory } from '@/types'
 
+import { Select } from '@/components/ui/searchable-select'
 export function InventoryCategoriesPage() {
   const queryClient = useQueryClient()
   const baseId = useId()
@@ -398,7 +399,7 @@ export function InventoryCategoriesPage() {
             </div>
             <div>
               <Label htmlFor={`${baseId}-status`} className="text-xs font-semibold">Status</Label>
-              <select
+              <Select
                 id={`${baseId}-status`}
                 value={status}
                 onChange={(e) => setStatus(e.target.value as 'active' | 'inactive')}
@@ -406,7 +407,7 @@ export function InventoryCategoriesPage() {
               >
                 <option value="active">Active</option>
                 <option value="inactive">Inactive</option>
-              </select>
+              </Select>
             </div>
           </div>
           <div>

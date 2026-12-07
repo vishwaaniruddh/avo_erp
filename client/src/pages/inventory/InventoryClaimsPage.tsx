@@ -23,6 +23,7 @@ import { useAuthStore } from '@/store/authStore'
 import { useSiteSettingsStore } from '@/store/siteSettingsStore'
 import type { CarrierScorecard, CourierMaster, TransitLossClaim } from '@/types'
 
+import { Select } from '@/components/ui/searchable-select'
 export function InventoryClaimsPage() {
   const queryClient = useQueryClient()
   const baseId = useId()
@@ -382,7 +383,7 @@ export function InventoryClaimsPage() {
           {freightLrs.length > 0 && (
             <div>
               <Label htmlFor={`${baseId}-picklr`} className="text-xs">Select Existing LR from Database (Optional)</Label>
-              <select
+              <Select
                 id={`${baseId}-picklr`}
                 value=""
                 onChange={(e) => {
@@ -404,7 +405,7 @@ export function InventoryClaimsPage() {
                     {f.lr_number} — {f.courier_name}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
           )}
           <div className="grid grid-cols-2 gap-2">
@@ -414,7 +415,7 @@ export function InventoryClaimsPage() {
             </div>
             <div>
               <Label htmlFor={`${baseId}-clmtrans`} className="text-xs">Transporter (Couriers Master) *</Label>
-              <select
+              <Select
                 id={`${baseId}-clmtrans`}
                 value={courierId}
                 onChange={(e) => {
@@ -430,7 +431,7 @@ export function InventoryClaimsPage() {
                 {couriers.map((c) => (
                   <option key={c.id} value={c.id}>{c.name}</option>
                 ))}
-              </select>
+              </Select>
             </div>
           </div>
           <div>

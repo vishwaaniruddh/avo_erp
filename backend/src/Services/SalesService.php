@@ -554,7 +554,17 @@ class SalesService
             ]);
         }
 
-        return $this->getQuoteById($quotationId);
+        $conversion = null;
+        if ($approvalStatus === 'Auto_Approved') {
+            $conversion = $this->convertQuoteToSO($quotationId, $user, true);
+        }
+
+        $quote = $this->getQuoteById($quotationId);
+        if ($conversion !== null && $quote) {
+            $quote['auto_converted_to_so'] = true;
+            $quote['converted_order'] = $conversion;
+        }
+        return $quote;
     }
 
     public function updateQuote(int $id, array $data, array $user): array
@@ -709,7 +719,20 @@ class SalesService
             ]);
         }
 
-        return $this->getQuoteById($id);
+        $conversion = null;
+        if (
+            in_array($approvalStatus, ['Auto_Approved', 'Approved'], true) &&
+            empty($existing['converted_order_number'])
+        ) {
+            $conversion = $this->convertQuoteToSO($id, $user, true);
+        }
+
+        $quote = $this->getQuoteById($id);
+        if ($conversion !== null && $quote) {
+            $quote['auto_converted_to_so'] = true;
+            $quote['converted_order'] = $conversion;
+        }
+        return $quote;
     }
 
     public function getQuoteById(int $id): ?array
@@ -740,23 +763,115 @@ class SalesService
 
     public function approveQuote(int $id, bool $approved, ?string $remarks, array $user): array
     {
+        $existing = $this->getQuoteById($id);
+        if (!$existing) {
+            throw new Exception("Quotation not found.");
+        }
+
         $status = $approved ? 'Approved' : 'Rejected';
         $stmt = $this->pdo->prepare("
             UPDATE sales_quotations
             SET approval_status = ?, approved_by_user_id = ?, approval_remarks = ?
             WHERE id = ?
         ");
-        $stmt->execute([$status, $user['id'], $remarks, $id]);
-        return $this->getQuoteById($id);
+        $stmt->execute([$status, $user['id'] ?? 1, $remarks, $id]);
+
+        $conversion = null;
+        if ($approved && empty($existing['converted_order_number'])) {
+            $conversion = $this->convertQuoteToSO($id, $user, true);
+        }
+
+        $quote = $this->getQuoteById($id);
+        if ($conversion !== null && $quote) {
+            $quote['auto_converted_to_so'] = true;
+            $quote['converted_order'] = $conversion;
+        }
+        return $quote;
     }
 
-    public function convertQuoteToSO(int $id, array $user): array
+    /**
+     * Resolve an existing customer record for the quote or provision one cleanly.
+     */
+    private function resolveOrCreateCustomerForQuote(array $quote): array
+    {
+        $customerName = trim((string) ($quote['customer_name'] ?? 'Direct Customer'));
+        if ($customerName === '') {
+            $customerName = 'Direct Customer';
+        }
+        $leadCompany = trim((string) ($quote['lead_company_name'] ?? ''));
+
+        $lookupStmt = $this->pdo->prepare("
+            SELECT id, name, company, tax_number, phone, email, pincode, zone_id, state_id, city_id, address
+            FROM customers
+            WHERE LOWER(company) = LOWER(?)
+               OR LOWER(name) = LOWER(?)
+            LIMIT 1
+        ");
+        $lookupStmt->execute([$customerName, $customerName]);
+        $customer = $lookupStmt->fetch(PDO::FETCH_ASSOC);
+        if ($customer) {
+            return $customer;
+        }
+
+        if ($leadCompany !== '' && strcasecmp($leadCompany, $customerName) !== 0) {
+            $lookupStmt->execute([$leadCompany, $leadCompany]);
+            $customer = $lookupStmt->fetch(PDO::FETCH_ASSOC);
+            if ($customer) {
+                return $customer;
+            }
+        }
+
+        $rawEmail = trim((string) ($quote['contact_email'] ?? ''));
+        if ($rawEmail !== '' && filter_var($rawEmail, FILTER_VALIDATE_EMAIL)) {
+            $emailStmt = $this->pdo->prepare("SELECT * FROM customers WHERE LOWER(email) = LOWER(?) LIMIT 1");
+            $emailStmt->execute([$rawEmail]);
+            $customer = $emailStmt->fetch(PDO::FETCH_ASSOC);
+            if ($customer) {
+                return $customer;
+            }
+            $uniqueEmail = $rawEmail;
+        } else {
+            $slug = preg_replace('/[^a-z0-9]+/i', '-', strtolower($customerName)) ?: 'customer';
+            $slug = trim($slug, '-');
+            $uniqueEmail = $slug . '-' . ($quote['id'] ?? rand(100, 999)) . '@customer.avoservice.local';
+        }
+
+        $dupStmt = $this->pdo->prepare("SELECT id FROM customers WHERE LOWER(email) = LOWER(?) LIMIT 1");
+        $dupStmt->execute([$uniqueEmail]);
+        if ($dupStmt->fetch()) {
+            $slug = preg_replace('/[^a-z0-9]+/i', '-', strtolower($customerName)) ?: 'customer';
+            $uniqueEmail = trim($slug, '-') . '-' . ($quote['id'] ?? rand(100, 999)) . '-' . substr(md5(uniqid('', true)), 0, 4) . '@customer.avoservice.local';
+        }
+
+        $insertCustomer = $this->pdo->prepare("
+            INSERT INTO customers (
+                name, company, email, phone, credit_limit, outstanding_balance,
+                zone_id, state_id, city_id
+            ) VALUES (?, ?, ?, ?, 1000000.00, 0.00, ?, ?, ?)
+        ");
+        $insertCustomer->execute([
+            $customerName,
+            $leadCompany !== '' ? $leadCompany : $customerName,
+            $uniqueEmail,
+            !empty($quote['contact_phone']) ? trim((string) $quote['contact_phone']) : null,
+            !empty($quote['zone_id']) ? (int) $quote['zone_id'] : null,
+            !empty($quote['state_id']) ? (int) $quote['state_id'] : null,
+            !empty($quote['city_id']) ? (int) $quote['city_id'] : null,
+        ]);
+        $newId = (int) $this->pdo->lastInsertId();
+
+        $fetchStmt = $this->pdo->prepare("SELECT * FROM customers WHERE id = ? LIMIT 1");
+        $fetchStmt->execute([$newId]);
+        return $fetchStmt->fetch(PDO::FETCH_ASSOC) ?: ['id' => $newId, 'name' => $customerName];
+    }
+
+    public function convertQuoteToSO(int $id, array $user, bool $skipScopeCheck = false): array
     {
         $quote = $this->getQuoteById($id);
         if (!$quote) {
             throw new Exception("Quotation not found.");
         }
-        if (!empty($user['id']) && !DataScopeService::canAccessLocationRecord($user, $quote, 'Sales', 'salesperson_id')) {
+        if (!$skipScopeCheck && !empty($user['id']) && !DataScopeService::canAccessLocationRecord($user, $quote, 'Sales', 'salesperson_id')) {
             throw new \RuntimeException("Access denied: Quotation is outside your assigned data scope.", 403);
         }
 
@@ -764,83 +879,185 @@ class SalesService
             throw new Exception("Quotation {$quote['quote_number']} has already been converted to Sales Order {$quote['converted_order_number']}.");
         }
 
-        if (!in_array($quote['approval_status'], ['Auto_Approved', 'Approved'])) {
+        if (!in_array($quote['approval_status'], ['Auto_Approved', 'Approved'], true)) {
             throw new Exception("Quotation must be Approved or Auto-Approved before converting to Sales Order.");
         }
 
-        // Generate SO number
-        $soNumber = "SO-" . date('Ymd') . "-" . strtoupper(substr(md5(uniqid()), 0, 4));
+        // Ensure M4 schema BEFORE opening any DB transaction
+        SalesOrderM4Service::ensureSchema();
 
-        // Create Order
-        $stmt = $this->pdo->prepare("
-            INSERT INTO orders (
-                order_number, customer_id, customer_name, status,
-                subtotal, tax_amount, discount_amount, grand_total,
-                created_by_id, created_by_name, notes
-            ) VALUES (?, ?, ?, 'approved', ?, ?, ?, ?, ?, ?, ?)
-        ");
+        $customer = $this->resolveOrCreateCustomerForQuote($quote);
+        $soNumber = "SO-" . date('Ymd') . "-" . strtoupper(substr(md5(uniqid('', true)), 0, 4));
+        $now = date('Y-m-d H:i:s');
 
-        $subtotal = (float)$quote['subtotal_amount'];
-        $discount = (float)$quote['discount_amount'];
-        $tax = round(($subtotal - $discount) * 0.18, 2); // 18% GST standard
-        $grandTotal = ($subtotal - $discount) + $tax;
+        $subtotal = (float) ($quote['subtotal_amount'] ?? 0);
+        $discount = (float) ($quote['discount_amount'] ?? 0);
+        $netSubtotal = max(0.0, $subtotal - $discount);
+        $tax = round($netSubtotal * 0.18, 2); // 18% GST standard
+        $grandTotal = round($netSubtotal + $tax, 2);
 
-        $stmt->execute([
-            $soNumber,
-            $quote['lead_id'] ?: 1,
-            $quote['customer_name'],
-            $subtotal,
-            $tax,
-            $discount,
-            $grandTotal,
-            $user['id'],
-            $user['name'],
-            "Converted from Quotation {$quote['quote_number']}"
-        ]);
+        $actorId = (int) ($user['id'] ?? $quote['approved_by_user_id'] ?? $quote['salesperson_id'] ?? 1);
+        $actorName = trim((string) ($user['name'] ?? $quote['approved_by_name'] ?? $quote['salesperson_name'] ?? 'System Auto-Engine'));
+        if ($actorName === '') {
+            $actorName = 'System Auto-Engine';
+        }
+        $approverId = !empty($quote['approved_by_user_id']) ? (int) $quote['approved_by_user_id'] : $actorId;
+        $approverName = !empty($quote['approved_by_name']) ? (string) $quote['approved_by_name'] : $actorName;
 
-        $orderId = (int)$this->pdo->lastInsertId();
-
-        // Create Order Items
-        $oItemStmt = $this->pdo->prepare("
-            INSERT INTO order_items (
-                order_id, product_id, product_name, sku,
-                quantity, unit_price, tax_rate, tax_amount, line_total
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ");
-
-        foreach ($quote['items'] as $item) {
-            $qty = (int)$item['quantity'];
-            $price = (float)$item['quoted_unit_price'];
-            $lineTax = round(($price * $qty) * 0.18, 2);
-            $lineTotal = ($price * $qty) + $lineTax;
-
-            $oItemStmt->execute([
-                $orderId,
-                $item['product_id'] ?: 1,
-                $item['product_name'],
-                $item['product_sku'] ?: 'AVO-PROD',
-                $qty,
-                $price,
-                18.00,
-                $lineTax,
-                $lineTotal
-            ]);
+        $startedTx = !$this->pdo->inTransaction();
+        if ($startedTx) {
+            $this->pdo->beginTransaction();
         }
 
-        // Record conversion on sales_quotations
-        $updateQStmt = $this->pdo->prepare("
-            UPDATE sales_quotations
-            SET converted_order_id = ?, converted_order_number = ?
-            WHERE id = ?
-        ");
-        $updateQStmt->execute([$orderId, $soNumber, $id]);
+        try {
+            $stmt = $this->pdo->prepare("
+                INSERT INTO orders (
+                    order_number, customer_id, customer_name, status,
+                    subtotal, tax_amount, discount_amount, grand_total,
+                    created_by_id, created_by_name, approved_by_id, approved_by_name, notes,
+                    supply_type, source_quotation_id, source_quotation_number,
+                    place_of_supply_state_id, place_of_supply_state, buyer_gstin,
+                    consignee_name, consignee_address, consignee_city, consignee_state, consignee_pincode,
+                    consignee_contact, consignee_phone, payment_terms,
+                    customer_po_number, po_verified, credit_check_status,
+                    tally_sync_status, released_for_dispatch, released_at,
+                    created_at, updated_at
+                ) VALUES (
+                    ?, ?, ?, 'approved',
+                    ?, ?, ?, ?,
+                    ?, ?, ?, ?, ?,
+                    'New_Equipment', ?, ?,
+                    ?, ?, ?,
+                    ?, ?, ?, ?, ?,
+                    ?, ?, ?,
+                    ?, 1, 'Cleared',
+                    'pending', 1, ?,
+                    ?, ?
+                )
+            ");
+
+            $stmt->execute([
+                $soNumber,
+                (int) $customer['id'],
+                $customer['company'] ?: $customer['name'],
+                $subtotal,
+                $tax,
+                $discount,
+                $grandTotal,
+                $actorId,
+                $actorName,
+                $approverId,
+                $approverName,
+                "Auto-converted from Quotation {$quote['quote_number']}",
+                (int) $quote['id'],
+                $quote['quote_number'],
+                !empty($quote['state_id']) ? (int) $quote['state_id'] : ($customer['state_id'] ?? null),
+                $quote['state'] ?? null,
+                $customer['tax_number'] ?? null,
+                $quote['customer_name'] ?? ($customer['company'] ?: $customer['name']),
+                $customer['address'] ?? null,
+                $quote['city'] ?? null,
+                $quote['state'] ?? null,
+                $customer['pincode'] ?? null,
+                $quote['contact_person'] ?? $customer['name'],
+                $quote['contact_phone'] ?? ($customer['phone'] ?? null),
+                'Net 30 Days',
+                $quote['quote_number'],
+                $now,
+                $now,
+                $now,
+            ]);
+
+            $orderId = (int) $this->pdo->lastInsertId();
+
+            $oItemStmt = $this->pdo->prepare("
+                INSERT INTO order_items (
+                    order_id, product_id, product_name, sku,
+                    quantity, unit_price, tax_rate, tax_amount, line_total
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ");
+
+            foreach ($quote['items'] as $item) {
+                $qty = max(1, (int) $item['quantity']);
+                $price = (float) $item['quoted_unit_price'] + (float) ($item['extended_warranty_price'] ?? 0);
+                $lineNet = round($price * $qty, 2);
+                $lineTax = round($lineNet * 0.18, 2);
+                $lineTotal = round($lineNet + $lineTax, 2);
+
+                $oItemStmt->execute([
+                    $orderId,
+                    !empty($item['product_id']) ? (int) $item['product_id'] : 1,
+                    $item['product_name'],
+                    $item['product_sku'] ?: 'AVO-PROD',
+                    $qty,
+                    $price,
+                    18.00,
+                    $lineTax,
+                    $lineTotal,
+                ]);
+            }
+
+            $installCharge = (float) ($quote['installation_charges'] ?? 0);
+            if ($installCharge > 0) {
+                $iTax = round($installCharge * 0.18, 2);
+                $oItemStmt->execute([
+                    $orderId,
+                    1,
+                    'Installation & Commissioning Charges',
+                    'AVO-INST',
+                    1,
+                    $installCharge,
+                    18.00,
+                    $iTax,
+                    round($installCharge + $iTax, 2),
+                ]);
+            }
+
+            $amcCharge = (float) ($quote['amc_charges'] ?? 0);
+            if ($amcCharge > 0) {
+                $aTax = round($amcCharge * 0.18, 2);
+                $oItemStmt->execute([
+                    $orderId,
+                    1,
+                    'Annual Maintenance Contract (AMC)',
+                    'AVO-AMC',
+                    1,
+                    $amcCharge,
+                    18.00,
+                    $aTax,
+                    round($amcCharge + $aTax, 2),
+                ]);
+            }
+
+            $updateQStmt = $this->pdo->prepare("
+                UPDATE sales_quotations
+                SET converted_order_id = ?, converted_order_number = ?
+                WHERE id = ?
+            ");
+            $updateQStmt->execute([$orderId, $soNumber, $id]);
+
+            if (!empty($quote['lead_id'])) {
+                $leadStmt = $this->pdo->prepare("UPDATE sales_leads SET status = 'Won' WHERE id = ?");
+                $leadStmt->execute([(int) $quote['lead_id']]);
+            }
+
+            if ($startedTx) {
+                $this->pdo->commit();
+            }
+        } catch (\Throwable $e) {
+            if ($startedTx && $this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
 
         return [
             'order_id' => $orderId,
             'order_number' => $soNumber,
             'quote_id' => $id,
             'quote_number' => $quote['quote_number'],
-            'customer_name' => $quote['customer_name'],
+            'customer_id' => (int) $customer['id'],
+            'customer_name' => $customer['company'] ?: $customer['name'],
             'grand_total' => $grandTotal,
             'message' => "Successfully converted Quotation {$quote['quote_number']} to Sales Order {$soNumber}."
         ];

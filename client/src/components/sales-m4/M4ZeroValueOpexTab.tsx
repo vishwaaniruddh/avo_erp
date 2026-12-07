@@ -9,6 +9,7 @@ import { PaginationControls } from '@/components/ui/pagination'
 import { formatCurrency, formatDate } from '@/lib/utils'
 import { M4_ACCOUNTING_MATRIX, getSupplyTypeMeta } from './m4Constants'
 
+import { Select } from '@/components/ui/searchable-select'
 export function M4ZeroValueOpexTab() {
   const [page, setPage] = useState(1)
   const [limit, setLimit] = useState(20)
@@ -56,7 +57,7 @@ export function M4ZeroValueOpexTab() {
               Physical inventory depletion with ₹0.00 commercial top-line invoice and internal cost-value tracking
             </CardDescription>
           </div>
-          <select
+          <Select
             aria-label="Filter Opex Supply Type"
             value={supplyTypeFilter}
             onChange={(e) => {
@@ -69,7 +70,7 @@ export function M4ZeroValueOpexTab() {
             <option value="Rental_Opex">Rental / Opex Deploy</option>
             <option value="Standby_Buffer">Standby / Buffer Loaner</option>
             <option value="Branch_Transfer">Branch Transfer</option>
-          </select>
+          </Select>
         </CardHeader>
 
         <CardContent className="p-0">

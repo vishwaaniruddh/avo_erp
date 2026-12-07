@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react'
 import { Button } from './button'
 
+import { Select } from './searchable-select'
 interface PaginationProps {
   currentPage: number
   totalPages: number
@@ -66,18 +67,18 @@ export function PaginationControls({
         {onLimitChange && (
           <div className="flex items-center space-x-2 mr-3">
             <span className="text-xs text-slate-300">Per page:</span>
-            <select
+            <Select
               aria-label="Records per page"
               value={ALLOWED_LIMITS.includes(safeLimit as any) ? safeLimit : 20}
               onChange={(e) => onLimitChange(Math.min(20, Number(e.target.value)))}
-              className="text-xs border-0 border-b border-slate-500 rounded-none px-1.5 py-1 bg-slate-800 text-slate-100 focus:outline-none focus:border-white"
+              className="w-16 h-7 text-xs border-0 border-b border-slate-500 rounded-none px-1.5 py-1 bg-slate-800 text-slate-100 focus:outline-none focus:border-white"
             >
               {ALLOWED_LIMITS.map((opt) => (
                 <option key={opt} value={opt}>
                   {opt}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
         )}
 

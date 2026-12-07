@@ -36,6 +36,7 @@ import type {
   ZoneMaster,
 } from '@/types'
 
+import { Select } from '@/components/ui/searchable-select'
 export type GeoEntityType = 'divisions' | 'pincodes' | 'post-offices'
 
 interface GeoPostalCrudPanelProps {
@@ -575,7 +576,7 @@ export function GeoPostalCrudPanel({
             </div>
 
             {entity === 'divisions' && circlesList.length > 0 && (
-              <select
+              <Select
                 aria-label="Filter by postal circle"
                 value={circleFilter}
                 onChange={(e) => {
@@ -590,10 +591,10 @@ export function GeoPostalCrudPanel({
                     {c}
                   </option>
                 ))}
-              </select>
+              </Select>
             )}
 
-            <select
+            <Select
               aria-label="Filter by state"
               value={stateFilter}
               onChange={(e) => {
@@ -608,10 +609,10 @@ export function GeoPostalCrudPanel({
                   {s.name}
                 </option>
               ))}
-            </select>
+            </Select>
 
             {entity !== 'post-offices' && (
-              <select
+              <Select
                 aria-label="Filter by zone"
                 value={zoneFilter}
                 onChange={(e) => {
@@ -626,11 +627,11 @@ export function GeoPostalCrudPanel({
                     {z.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             )}
 
             {entity === 'post-offices' && (
-              <select
+              <Select
                 aria-label="Filter by office type"
                 value={officeTypeFilter}
                 onChange={(e) => {
@@ -643,12 +644,12 @@ export function GeoPostalCrudPanel({
                 <option value="HO">HO (Head Office)</option>
                 <option value="PO">PO (Post Office)</option>
                 <option value="BO">BO (Branch Office)</option>
-              </select>
+              </Select>
             )}
 
             {entity !== 'divisions' && (
               <>
-                <select
+                <Select
                   aria-label="Filter by delivery status"
                   value={deliveryFilter}
                   onChange={(e) => {
@@ -660,8 +661,8 @@ export function GeoPostalCrudPanel({
                   <option value="ALL">Delivery: All</option>
                   <option value="Delivery">Delivery Only</option>
                   <option value="Non Delivery">Non Delivery</option>
-                </select>
-                <select
+                </Select>
+                <Select
                   aria-label="Filter by GPS verification"
                   value={geoFilter}
                   onChange={(e) => {
@@ -673,11 +674,11 @@ export function GeoPostalCrudPanel({
                   <option value="ALL">GPS: All</option>
                   <option value="1">Verified Coords</option>
                   <option value="0">Missing / Flagged</option>
-                </select>
+                </Select>
               </>
             )}
 
-            <select
+            <Select
               aria-label="Filter by status"
               value={statusFilter}
               onChange={(e) => {
@@ -689,7 +690,7 @@ export function GeoPostalCrudPanel({
               <option value="ALL">All Status</option>
               <option value="active">Active</option>
               <option value="inactive">Inactive</option>
-            </select>
+            </Select>
 
             {hasFilters && (
               <Button
@@ -1093,7 +1094,7 @@ export function GeoPostalCrudPanel({
                   <Label htmlFor="divStateSelect" className="text-[11px] font-medium text-zinc-700">
                     State / UT
                   </Label>
-                  <select
+                  <Select
                     id="divStateSelect"
                     value={divStateId}
                     onChange={(e) => setDivStateId(e.target.value)}
@@ -1105,13 +1106,13 @@ export function GeoPostalCrudPanel({
                         {s.name}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
                 <div>
                   <Label htmlFor="divZoneSelect" className="text-[11px] font-medium text-zinc-700">
                     Zone
                   </Label>
-                  <select
+                  <Select
                     id="divZoneSelect"
                     value={divZoneId}
                     onChange={(e) => setDivZoneId(e.target.value)}
@@ -1123,7 +1124,7 @@ export function GeoPostalCrudPanel({
                         {z.name}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
               </div>
               <div className="flex items-center gap-2 pt-1">
@@ -1193,7 +1194,7 @@ export function GeoPostalCrudPanel({
                       <Label htmlFor="pinTypeSelect" className="text-[11px] font-medium text-zinc-700">
                         Office Type
                       </Label>
-                      <select
+                      <Select
                         id="pinTypeSelect"
                         value={pinPrimaryType}
                         onChange={(e) => setPinPrimaryType(e.target.value)}
@@ -1202,7 +1203,7 @@ export function GeoPostalCrudPanel({
                         <option value="HO">HO</option>
                         <option value="PO">PO</option>
                         <option value="BO">BO</option>
-                      </select>
+                      </Select>
                     </div>
                   </>
                 ) : (
@@ -1211,7 +1212,7 @@ export function GeoPostalCrudPanel({
                       <Label htmlFor="poTypeSelect" className="text-[11px] font-medium text-zinc-700">
                         Office Type
                       </Label>
-                      <select
+                      <Select
                         id="poTypeSelect"
                         value={poType}
                         onChange={(e) => setPoType(e.target.value)}
@@ -1220,13 +1221,13 @@ export function GeoPostalCrudPanel({
                         <option value="HO">HO (Head Office)</option>
                         <option value="PO">PO (Post Office)</option>
                         <option value="BO">BO (Branch Office)</option>
-                      </select>
+                      </Select>
                     </div>
                     <div>
                       <Label htmlFor="poDelSelect" className="text-[11px] font-medium text-zinc-700">
                         Delivery Status
                       </Label>
-                      <select
+                      <Select
                         id="poDelSelect"
                         value={poDeliveryStatus}
                         onChange={(e) => setPoDeliveryStatus(e.target.value as 'Delivery' | 'Non Delivery')}
@@ -1234,7 +1235,7 @@ export function GeoPostalCrudPanel({
                       >
                         <option value="Delivery">Delivery</option>
                         <option value="Non Delivery">Non Delivery</option>
-                      </select>
+                      </Select>
                     </div>
                   </>
                 )}
@@ -1245,7 +1246,7 @@ export function GeoPostalCrudPanel({
                   <Label htmlFor="geoStateSelect" className="text-[11px] font-medium text-zinc-700">
                     State
                   </Label>
-                  <select
+                  <Select
                     id="geoStateSelect"
                     value={geoStateId}
                     onChange={(e) => {
@@ -1264,13 +1265,13 @@ export function GeoPostalCrudPanel({
                         {s.name}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
                 <div>
                   <Label htmlFor="geoCitySelect" className="text-[11px] font-medium text-zinc-700">
                     City / District
                   </Label>
-                  <select
+                  <Select
                     id="geoCitySelect"
                     value={geoCityId}
                     onChange={(e) => setGeoCityId(e.target.value)}
@@ -1282,13 +1283,13 @@ export function GeoPostalCrudPanel({
                         {c.name}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
                 <div>
                   <Label htmlFor="geoZoneSelect" className="text-[11px] font-medium text-zinc-700">
                     Zone
                   </Label>
-                  <select
+                  <Select
                     id="geoZoneSelect"
                     value={geoZoneId}
                     onChange={(e) => setGeoZoneId(e.target.value)}
@@ -1300,7 +1301,7 @@ export function GeoPostalCrudPanel({
                         {z.name}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
               </div>
 

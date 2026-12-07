@@ -53,6 +53,7 @@ import type {
   Customer,
 } from '@/types'
 
+import { Select } from '@/components/ui/searchable-select'
 export function SalesPage() {
   const queryClient = useQueryClient()
   const { user: currentUser, canAccessSales } = useAuthStore()
@@ -451,13 +452,28 @@ export function SalesPage() {
 
     const createQuoteMutation = useMutation({
       mutationFn: (payload: any) => salesApi.createQuote(payload),
-      onSuccess: (data: SalesQuotation) => {
+      onSuccess: (data: any) => {
         queryClient.invalidateQueries({ queryKey: ['sales-quotes'] })
+        queryClient.invalidateQueries({ queryKey: ['sales-milestones'] })
+        queryClient.invalidateQueries({ queryKey: ['sales-leads'] })
+        queryClient.invalidateQueries({ queryKey: ['orders'] })
         setIsQuoteModalOpen(false)
         if (data.is_below_msp) {
           showFeedback(
             'error',
             `Quotation ${data.quote_number} generated BELOW Floor MSP! Escalated to VP for L3 authorization.`
+          )
+        } else if (data.converted_order_number) {
+          setConvertedSoModal({
+            quoteNumber: data.quote_number || 'Quotation',
+            orderNumber: data.converted_order_number,
+            orderId: data.converted_order_id,
+            customerName: data.customer_name,
+            grandTotal: data.converted_order?.grand_total,
+          })
+          showFeedback(
+            'success',
+            `Quotation ${data.quote_number} AUTO-APPROVED & AUTO-CONVERTED to Sales Order ${data.converted_order_number}.`
           )
         } else {
           showFeedback('success', `Quotation ${data.quote_number} AUTO-APPROVED (Complies with Floor MSP).`)
@@ -469,11 +485,28 @@ export function SalesPage() {
     const approveQuoteMutation = useMutation({
       mutationFn: ({ id, approved, remarks }: { id: number; approved: boolean; remarks?: string }) =>
         salesApi.approveQuote(id, approved, remarks),
-      onSuccess: () => {
+      onSuccess: (data: any) => {
         queryClient.invalidateQueries({ queryKey: ['sales-quotes'] })
+        queryClient.invalidateQueries({ queryKey: ['sales-milestones'] })
+        queryClient.invalidateQueries({ queryKey: ['sales-leads'] })
+        queryClient.invalidateQueries({ queryKey: ['orders'] })
         setIsApprovalModalOpen(false)
         setSelectedQuoteForApproval(null)
-        showFeedback('success', 'Quotation decision recorded and updated in database.')
+        if (data?.converted_order_number) {
+          setConvertedSoModal({
+            quoteNumber: data.quote_number || 'Quotation',
+            orderNumber: data.converted_order_number,
+            orderId: data.converted_order_id,
+            customerName: data.customer_name,
+            grandTotal: data.converted_order?.grand_total,
+          })
+          showFeedback(
+            'success',
+            `Quotation ${data.quote_number} approved by L3 VP and AUTO-CONVERTED to Sales Order ${data.converted_order_number}.`
+          )
+        } else {
+          showFeedback('success', 'Quotation decision recorded and updated in database.')
+        }
       },
       onError: (err: any) => showFeedback('error', err?.response?.data?.message || 'Authorization failed'),
     })
@@ -785,7 +818,7 @@ export function SalesPage() {
                       />
                     </div>
 
-                    <select
+                    <Select
                       value={leadStatusFilter}
                       onChange={(e) => setLeadStatusFilter(e.target.value)}
                       className="h-8 px-2.5 text-xs bg-zinc-50/50 border border-zinc-200 rounded-md text-zinc-700 focus:bg-white"
@@ -798,7 +831,7 @@ export function SalesPage() {
                       <option value="Negotiation">Negotiation</option>
                       <option value="Won">Won</option>
                       <option value="Lost">Lost</option>
-                    </select>
+                    </Select>
                   </div>
 
                   <div className="flex flex-wrap sm:flex-nowrap gap-2">
@@ -1049,7 +1082,7 @@ export function SalesPage() {
               <div>
                 <h2 className="text-xs font-semibold text-zinc-900">Quotation Portfolio & Floor MSP Gate</h2>
                 <p className="text-[11px] text-zinc-500">
-                  Quotes $\ge$ Floor MSP auto-authorize. Quotes &lt; Floor MSP flag an approval request for L3 VP authorization.
+                  Quotes &ge; Floor MSP auto-authorize and auto-convert into a Sales Order. Quotes &lt; Floor MSP flag an approval request for L3 VP authorization and convert automatically upon approval.
                 </p>
               </div>
               <Button
@@ -1076,7 +1109,7 @@ export function SalesPage() {
                         className="pl-8 h-8 text-xs bg-white border-zinc-200"
                       />
                     </div>
-                    <select
+                    <Select
                       value={selectedLeadFilter}
                       onChange={(e) => {
                         setSelectedLeadFilter(e.target.value)
@@ -1097,7 +1130,7 @@ export function SalesPage() {
                           </option>
                         ))}
                       </optgroup>
-                    </select>
+                    </Select>
                   </div>
                   {selectedLeadFilter && (
                     <Button
@@ -1760,7 +1793,7 @@ export function SalesPage() {
                 </p>
               </div>
               <div className="flex items-center gap-2 shrink-0">
-                <select
+                <Select
                   aria-label="Filter orders by approval status"
                   value={milestoneStatusFilter}
                   onChange={(e) => setMilestoneStatusFilter(e.target.value)}
@@ -1771,7 +1804,7 @@ export function SalesPage() {
                   <option value="pending_approval">Pending Approval</option>
                   <option value="invoiced">Invoiced</option>
                   <option value="rejected">Rejected</option>
-                </select>
+                </Select>
                 <Link to="/orders?status=approved">
                   <Button variant="outline" size="sm" className="h-8 text-xs border-zinc-300 text-zinc-800">
                     Open Approved Sales Orders <ArrowRight className="w-3 h-3 ml-1" />
@@ -1936,7 +1969,7 @@ export function SalesPage() {
                   </Button>
                 </div>
 
-                <select
+                <Select
                   value={selectedCustomerId}
                   onChange={(e) => handleCustomerSelect(e.target.value)}
                   className="h-8 w-full px-2 text-xs bg-white border border-zinc-200 rounded-md text-zinc-800 focus:outline-none focus:ring-1 focus:ring-zinc-950"
@@ -1947,7 +1980,7 @@ export function SalesPage() {
                       {c.name} {c.company ? `(${c.company})` : ''} {c.phone ? `— ${c.phone}` : ''}
                     </option>
                   ))}
-                </select>
+                </Select>
                 <p className="text-[10px] text-zinc-500">
                   Selecting a customer automatically autofills company name, contact person, phone and email.
                 </p>
@@ -2009,7 +2042,7 @@ export function SalesPage() {
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="font-semibold text-zinc-700 block mb-1">Sale Type *</label>
-                  <select
+                  <Select
                     value={newLead.sale_type}
                     onChange={(e) => setNewLead({ ...newLead, sale_type: e.target.value as any })}
                     className="h-8 w-full px-2 text-xs border border-zinc-200 rounded-md"
@@ -2018,7 +2051,7 @@ export function SalesPage() {
                     <option value="SI_Bid">System Integrator (SI) Bid</option>
                     <option value="Distributor_Dealer">Distributor / Dealer</option>
                     <option value="Direct_Bid">Government / PSU Direct Bid</option>
-                  </select>
+                  </Select>
                 </div>
                 <div>
                   <label className="font-semibold text-zinc-700 block mb-1">Estimated Value ({sym})</label>
@@ -2538,7 +2571,7 @@ export function SalesPage() {
                         <label className="text-xs font-semibold text-zinc-700 block mb-1">
                           Authority Classification *
                         </label>
-                        <select
+                        <Select
                           value={newTender.authority_type}
                           onChange={(e) => setNewTender({ ...newTender, authority_type: e.target.value })}
                           className="h-8 w-full px-2.5 text-xs border border-zinc-200 rounded-md bg-white text-zinc-800 font-medium"
@@ -2548,7 +2581,7 @@ export function SalesPage() {
                           <option value="State_Govt">State Government</option>
                           <option value="Defense">Defense Procurement</option>
                           <option value="Banking">Banking & Financial</option>
-                        </select>
+                        </Select>
                       </div>
                     </div>
 
@@ -2605,14 +2638,14 @@ export function SalesPage() {
                       <label className="text-xs font-semibold text-zinc-700 block mb-1">
                         Quote Channel Strategy
                       </label>
-                      <select
+                      <Select
                         value={newTender.quote_strategy}
                         onChange={(e) => setNewTender({ ...newTender, quote_strategy: e.target.value })}
                         className="h-8 w-full px-2.5 text-xs border border-zinc-200 rounded-md bg-white text-zinc-800 font-medium"
                       >
                         <option value="Direct_AVO">AVO Quotes Directly to Client</option>
                         <option value="Pass_To_Dealer">Pass to Registered Dealer / System Integrator (SI)</option>
-                      </select>
+                      </Select>
                     </div>
 
                     {newTender.quote_strategy === 'Pass_To_Dealer' ? (
@@ -2676,7 +2709,7 @@ export function SalesPage() {
                         <label className="text-xs font-semibold text-zinc-700 block mb-1">
                           Guarantee Type
                         </label>
-                        <select
+                        <Select
                           value={newTender.guarantee_type}
                           onChange={(e) => setNewTender({ ...newTender, guarantee_type: e.target.value })}
                           className="h-8 w-full px-2 text-xs border border-zinc-200 rounded-md bg-white text-zinc-800"
@@ -2684,7 +2717,7 @@ export function SalesPage() {
                           <option value="EMD_BG">Bank Guarantee (BG)</option>
                           <option value="EMD_FDR">Fixed Deposit (FDR)</option>
                           <option value="PBG">Performance BG (PBG)</option>
-                        </select>
+                        </Select>
                       </div>
 
                       <div>
@@ -2764,7 +2797,7 @@ export function SalesPage() {
             <div className="space-y-3 text-xs">
               <div>
                 <label className="font-semibold text-zinc-700 block mb-1">Final Outcome Status *</label>
-                <select
+                <Select
                   value={outcomeForm.status}
                   onChange={(e) => setOutcomeForm({ ...outcomeForm, status: e.target.value })}
                   className="h-8 w-full px-2 text-xs border border-zinc-200 rounded-md bg-white"
@@ -2774,7 +2807,7 @@ export function SalesPage() {
                   <option value="Technical_Eval">Under Technical / Financial Evaluation</option>
                   <option value="Disqualified">Disqualified on Technical Terms</option>
                   <option value="Dropped">Scrapped / Retendered / Dropped</option>
-                </select>
+                </Select>
               </div>
 
               <div>
@@ -3052,7 +3085,7 @@ export function SalesPage() {
                 </div>
                 <div>
                   <label className="font-semibold text-zinc-700 block mb-1">Initial Cluster Status</label>
-                  <select
+                  <Select
                     value={newCluster.cluster_status}
                     onChange={(e) => setNewCluster({ ...newCluster, cluster_status: e.target.value as any })}
                     className="h-8 w-full px-2 text-xs border border-zinc-200 rounded-md bg-zinc-50/50"
@@ -3060,7 +3093,7 @@ export function SalesPage() {
                     <option value="Active_Bidding">Active Bidding (Under Evaluation)</option>
                     <option value="Deal_Won">Deal Won</option>
                     <option value="Deal_Lost">Deal Lost</option>
-                  </select>
+                  </Select>
                 </div>
               </div>
 
@@ -3185,7 +3218,7 @@ export function SalesPage() {
               <div className="space-y-3 text-xs">
                 <div>
                   <label className="font-semibold text-zinc-700 block mb-1">Cluster Outcome Status</label>
-                  <select
+                  <Select
                     value={clusterOutcomeForm.cluster_status}
                     onChange={(e) => setClusterOutcomeForm({ ...clusterOutcomeForm, cluster_status: e.target.value as any })}
                     className="h-8 w-full px-2 text-xs border border-zinc-200 rounded-md bg-zinc-50/50"
@@ -3193,13 +3226,13 @@ export function SalesPage() {
                     <option value="Active_Bidding">Active Bidding (Under Evaluation)</option>
                     <option value="Deal_Won">Deal Won (AVO UPS Captured Deal)</option>
                     <option value="Deal_Lost">Deal Lost (Competitor Brand Won)</option>
-                  </select>
+                  </Select>
                 </div>
 
                 {clusterOutcomeForm.cluster_status === 'Deal_Won' && (
                   <div>
                     <label className="font-semibold text-zinc-700 block mb-1">Winning System Integrator (SI)</label>
-                    <select
+                    <Select
                       value={clusterOutcomeForm.winning_si_name}
                       onChange={(e) => setClusterOutcomeForm({ ...clusterOutcomeForm, winning_si_name: e.target.value })}
                       className="h-8 w-full px-2 text-xs border border-zinc-200 rounded-md bg-zinc-50/50"
@@ -3210,7 +3243,7 @@ export function SalesPage() {
                           {b.si_company_name} ({sym}{Number(b.quoted_amount).toLocaleString(loc)})
                         </option>
                       ))}
-                    </select>
+                    </Select>
                     <p className="text-[10px] text-zinc-500 mt-1">
                       Awarding one SI automatically marks other competing SIs as non-awarded without penalizing AVO win rates.
                     </p>

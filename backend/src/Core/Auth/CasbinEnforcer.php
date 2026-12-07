@@ -154,6 +154,35 @@ class CasbinEnforcer
             return in_array($roleType, ['Operations/Warehouse', 'Executive', 'Admin', 'Finance', 'Service Field', 'Repair', 'Project'], true);
         }
 
+        if (preg_match('#^/api/ss8#', $path)) {
+            // SS-28 Metric definition edits & SS-32 Cockpit Layout mutations require L2+ / Executive / Admin
+            if (preg_match('#^/api/ss8/(metrics|layouts)#', $path) && $method !== 'GET') {
+                return in_array($level, ['L2', 'L3'], true) || in_array($roleType, ['Executive', 'Admin'], true);
+            }
+            return in_array($roleType, ['Executive', 'Admin', 'Finance', 'Operations/Warehouse', 'Sales', 'Service Desk', 'Service Field', 'Project', 'Repair'], true);
+        }
+
+        if (preg_match('#^/api/(telemetry|audit-logs)#', $path)) {
+            if ($method === 'POST' && preg_match('#^/api/telemetry/(events|downloads)$#', $path)) {
+                return true;
+            }
+            return $roleType === 'Admin' || ($roleType === 'Executive' && $level === 'L3');
+        }
+
+        if (preg_match('#^/api/(sites|temp-sites)#', $path)) {
+            if ($method === 'GET') {
+                return in_array($roleType, ['Executive', 'Admin', 'Sales', 'Service Desk', 'Service Field', 'Operations/Warehouse', 'Project', 'Finance'], true);
+            }
+            return in_array($roleType, ['Executive', 'Admin', 'Sales', 'Service Desk', 'Operations/Warehouse', 'Project'], true);
+        }
+
+        if (preg_match('#^/api/approvals#', $path)) {
+            if (preg_match('#^/api/approvals/(chains|escalate-timeouts)#', $path) && $method !== 'GET') {
+                return $roleType === 'Admin' || ($roleType === 'Executive' && $level === 'L3');
+            }
+            return in_array($roleType, ['Executive', 'Admin', 'Finance', 'Sales', 'Service Desk', 'Operations/Warehouse', 'Project'], true);
+        }
+
         // Standard role enforcement fallback via Casbin policy engine
         $mappedRole = self::mapRoleTypeToLegacy($roleType, $role);
         return self::getInstance()->enforce($mappedRole, $path, $method);

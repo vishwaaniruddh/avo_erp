@@ -28,6 +28,7 @@ import { Dialog, DialogHeader, DialogTitle, DialogDescription, DialogFooter } fr
 import { isValidEmail, getEmailError } from '@/lib/validation'
 import type { RoleType, ScopeType, LevelType, User } from '@/types'
 
+import { Select } from '@/components/ui/searchable-select'
 const ROLE_TYPES: RoleType[] = [
   'Executive',
   'Finance',
@@ -349,7 +350,7 @@ export function UsersPage() {
             </div>
 
             {/* Role Filter */}
-            <select
+            <Select
               aria-label="Filter by Role Type"
               value={selectedRoleType}
               onChange={(e) => setSelectedRoleType(e.target.value)}
@@ -361,10 +362,10 @@ export function UsersPage() {
                   {rt}
                 </option>
               ))}
-            </select>
+            </Select>
 
             {/* Branch Filter */}
-            <select
+            <Select
               aria-label="Filter by Branch"
               value={selectedBranch}
               onChange={(e) => setSelectedBranch(e.target.value)}
@@ -376,10 +377,10 @@ export function UsersPage() {
                   {br}
                 </option>
               ))}
-            </select>
+            </Select>
 
             {/* Scope Filter */}
-            <select
+            <Select
               aria-label="Filter by Scope"
               value={selectedScope}
               onChange={(e) => setSelectedScope(e.target.value)}
@@ -390,10 +391,10 @@ export function UsersPage() {
               <option value="branch">Branch / Hub</option>
               <option value="region">Territory / Region</option>
               <option value="global">Global Enterprise</option>
-            </select>
+            </Select>
 
             {/* Level Filter */}
-            <select
+            <Select
               aria-label="Filter by Level"
               value={selectedLevel}
               onChange={(e) => setSelectedLevel(e.target.value)}
@@ -403,7 +404,7 @@ export function UsersPage() {
               <option value="L1">L1 - Staff</option>
               <option value="L2">L2 - Manager</option>
               <option value="L3">L3 - Director</option>
-            </select>
+            </Select>
 
             {(search || selectedRoleType !== 'ALL' || selectedBranch !== 'ALL' || selectedScope !== 'ALL' || selectedLevel !== 'ALL') && (
               <Button
@@ -749,7 +750,7 @@ export function UsersPage() {
             {/* Role Type */}
             <div className="space-y-1">
               <Label htmlFor="u_role_type" className="text-xs font-medium text-zinc-700">Role Type</Label>
-              <select
+              <Select
                 id="u_role_type"
                 value={roleType}
                 onChange={(e) => setRoleType(e.target.value as RoleType)}
@@ -760,13 +761,13 @@ export function UsersPage() {
                     {rt}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
 
             {/* Data Scope */}
             <div className="space-y-1">
               <Label htmlFor="u_scope" className="text-xs font-medium text-zinc-700">Data Scope</Label>
-              <select
+              <Select
                 id="u_scope"
                 value={scope}
                 onChange={(e) => setScope(e.target.value as ScopeType)}
@@ -777,13 +778,13 @@ export function UsersPage() {
                     {sc.label}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
 
             {/* Seniority Level */}
             <div className="space-y-1">
               <Label htmlFor="u_level" className="text-xs font-medium text-zinc-700">Seniority Level</Label>
-              <select
+              <Select
                 id="u_level"
                 value={level}
                 onChange={(e) => setLevel(e.target.value as LevelType)}
@@ -794,13 +795,13 @@ export function UsersPage() {
                     {lv.label}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
 
             {/* Reporting Manager */}
             <div className="space-y-1">
               <Label htmlFor="u_manager" className="text-xs font-medium text-zinc-700">Reporting Manager</Label>
-              <select
+              <Select
                 id="u_manager"
                 value={reportingManagerId || ''}
                 onChange={(e) => setReportingManagerId(e.target.value ? Number(e.target.value) : undefined)}
@@ -814,7 +815,7 @@ export function UsersPage() {
                       {mgr.name} ({mgr.level})
                     </option>
                   ))}
-              </select>
+              </Select>
             </div>
 
             {/* Department */}

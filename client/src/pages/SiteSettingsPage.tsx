@@ -20,6 +20,7 @@ import { Label } from '@/components/ui/label'
 import { formatCurrency } from '@/lib/utils'
 import type { CountryMaster, SiteSettings } from '@/types'
 
+import { Select } from '@/components/ui/searchable-select'
 const CURRENCY_META: Record<string, { symbol: string; locale: string }> = {
   INR: { symbol: '₹', locale: 'en-IN' },
   USD: { symbol: '$', locale: 'en-US' },
@@ -296,7 +297,7 @@ export function SiteSettingsPage() {
           <CardContent className="pt-4 space-y-3">
             <div>
               <Label htmlFor={`${baseId}-preset`} className="text-xs">Currency Preset (from Countries DB)</Label>
-              <select
+              <Select
                 id={`${baseId}-preset`}
                 value={form.currency_code || 'INR'}
                 onChange={(e) => {
@@ -317,7 +318,7 @@ export function SiteSettingsPage() {
                     {c.label}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
             <div className="grid grid-cols-3 gap-2">
               <div>
@@ -368,7 +369,7 @@ export function SiteSettingsPage() {
               </div>
               <div>
                 <Label htmlFor={`${baseId}-dfmt`} className="text-xs">Date Pattern</Label>
-                <select
+                <Select
                   id={`${baseId}-dfmt`}
                   value={form.date_format || 'dd MMM yyyy'}
                   onChange={(e) => updateField('date_format', e.target.value)}
@@ -378,11 +379,11 @@ export function SiteSettingsPage() {
                   <option value="dd/MM/yyyy">dd/MM/yyyy</option>
                   <option value="MM/dd/yyyy">MM/dd/yyyy</option>
                   <option value="yyyy-MM-dd">yyyy-MM-dd</option>
-                </select>
+                </Select>
               </div>
               <div>
                 <Label htmlFor={`${baseId}-fy`} className="text-xs">Fiscal Year Start</Label>
-                <select
+                <Select
                   id={`${baseId}-fy`}
                   value={form.fiscal_year_start_month ?? 4}
                   onChange={(e) => updateField('fiscal_year_start_month', Number(e.target.value))}
@@ -393,7 +394,7 @@ export function SiteSettingsPage() {
                       {m.label}
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
             </div>
           </CardContent>

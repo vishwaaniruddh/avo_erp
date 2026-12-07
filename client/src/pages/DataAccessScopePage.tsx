@@ -106,21 +106,6 @@ export function DataAccessScopePage() {
     queryFn: identityApi.getScopeSummaries,
   })
 
-  const { data: zones = [] } = useQuery<ZoneMaster[]>({
-    queryKey: ['masters-zones'],
-    queryFn: () => mastersApi.getZones(),
-  })
-
-  const { data: states = [] } = useQuery<StateMaster[]>({
-    queryKey: ['masters-states'],
-    queryFn: () => mastersApi.getStates(),
-  })
-
-  const { data: cities = [] } = useQuery<CityMaster[]>({
-    queryKey: ['masters-cities'],
-    queryFn: () => mastersApi.getCities(),
-  })
-
   const effectiveSelectedUserId = useMemo(() => {
     if (selectedUserId !== null) return selectedUserId
     const firstRestricted = users.find((u) => !isSuperUser(u))
@@ -155,6 +140,30 @@ export function DataAccessScopePage() {
   const selectedZoneIds = activeDraft.zoneIds
   const selectedStateIds = activeDraft.stateIds
   const selectedCityIds = activeDraft.cityIds
+  const needTerritoryLookups = Boolean(
+    selectedUser && !isSuperUser(selectedUser) && (scopeMode === 'territory' || scopeMode === 'own_and_territory')
+  )
+
+  const { data: zones = [] } = useQuery<ZoneMaster[]>({
+    queryKey: ['masters-zones'],
+    queryFn: () => mastersApi.getZones(),
+    enabled: needTerritoryLookups,
+    staleTime: 300000,
+  })
+
+  const { data: states = [] } = useQuery<StateMaster[]>({
+    queryKey: ['masters-states'],
+    queryFn: () => mastersApi.getStates(),
+    enabled: needTerritoryLookups,
+    staleTime: 300000,
+  })
+
+  const { data: cities = [] } = useQuery<CityMaster[]>({
+    queryKey: ['masters-cities'],
+    queryFn: () => mastersApi.getCities(),
+    enabled: needTerritoryLookups,
+    staleTime: 300000,
+  })
 
   const updateDraft = (updater: (prev: DraftState) => DraftState) => {
     setDraft(updater(activeDraft))

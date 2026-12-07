@@ -44,6 +44,7 @@ import { M4_SUPPLY_TYPE_LIST, getSupplyTypeMeta, M4_HOLD_REASON_LABELS } from '@
 import { formatCurrency, formatDate } from '@/lib/utils'
 import type { Customer, Order, PaginatedResult } from '@/types'
 
+import { Select } from '@/components/ui/searchable-select'
 interface DraftInvoiceItem {
   product_id?: number | null
   sku: string
@@ -594,7 +595,7 @@ export function Orders() {
               <div className="flex flex-wrap items-center gap-4">
                 <div className="flex items-center space-x-2">
                   <span className="text-xs text-slate-500 font-medium">Supply Type:</span>
-                  <select
+                  <Select
                     aria-label="Filter by Supply Type"
                     value={supplyTypeFilter}
                     onChange={(e) => {
@@ -609,12 +610,12 @@ export function Orders() {
                         {st.label}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
 
                 <div className="flex items-center space-x-2">
                   <span className="text-xs text-slate-500 font-medium">Status Filter:</span>
-                  <select
+                  <Select
                     aria-label="Filter by Order Status"
                     value={status}
                     onChange={(e) => setStatus(e.target.value)}
@@ -627,7 +628,7 @@ export function Orders() {
                     <option value="invoiced">Invoiced</option>
                     <option value="rejected">Rejected</option>
                     <option value="draft">Draft</option>
-                  </select>
+                  </Select>
                 </div>
               </div>
             </CardContent>
@@ -1233,7 +1234,7 @@ export function Orders() {
                     <Label htmlFor={`${baseId}-cust-link`} className="text-xs font-semibold">
                       Customer Account (Master)
                     </Label>
-                    <select
+                    <Select
                       id={`${baseId}-cust-link`}
                       value={draftInvoice.customer_id}
                       onChange={(e) => {
@@ -1258,7 +1259,7 @@ export function Orders() {
                           {c.name}{c.company ? ` (${c.company})` : ''}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </div>
 
                   <div>
@@ -1324,7 +1325,7 @@ export function Orders() {
                     <Label htmlFor={`${baseId}-terms`} className="text-xs font-semibold">
                       Payment Terms
                     </Label>
-                    <select
+                    <Select
                       id={`${baseId}-terms`}
                       value={draftInvoice.payment_terms}
                       onChange={(e) => {
@@ -1348,7 +1349,7 @@ export function Orders() {
                       <option value="Net 45 Days">Net 45 Days</option>
                       <option value="Due on Receipt">Due on Receipt (Immediate)</option>
                       <option value="50% Advance / 50% POD">50% Advance / 50% POD</option>
-                    </select>
+                    </Select>
                   </div>
 
                   <div>

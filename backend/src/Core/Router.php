@@ -2,6 +2,8 @@
 
 namespace App\Core;
 
+use App\Core\Middleware\RequestTelemetryLogger;
+
 class Router
 {
     private array $routes = [];
@@ -47,6 +49,7 @@ class Router
 
     public function dispatch(Request $request): void
     {
+        RequestTelemetryLogger::begin($request);
         $requestMethod = $request->getMethod();
         $requestPath = $request->getPath();
 
@@ -56,6 +59,7 @@ class Router
             }
 
             if (preg_match($route['pattern'], $requestPath, $matches)) {
+                RequestTelemetryLogger::setRoutePattern($route['path']);
                 $params = [];
                 foreach ($matches as $key => $value) {
                     if (is_string($key)) {

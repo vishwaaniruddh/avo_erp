@@ -31,6 +31,7 @@ import { formatCurrency, formatDate } from '@/lib/utils'
 import { isValidEmail, getEmailError } from '@/lib/validation'
 import type { RoleType, ScopeType, LevelType, User } from '@/types'
 
+import { Select } from '@/components/ui/searchable-select'
 export function Identity() {
   const queryClient = useQueryClient()
   const { user, setAuth } = useAuthStore()
@@ -1171,7 +1172,7 @@ export function Identity() {
             <div className="grid grid-cols-3 gap-3">
               <div className="space-y-1">
                 <Label className="text-[11px]">1. Role Type (Function)</Label>
-                <select
+                <Select
                   value={userRoleType}
                   onChange={(e) => setUserRoleType(e.target.value as any)}
                   className="w-full h-8 px-2 bg-white border border-slate-300 rounded text-xs focus:ring-1 focus:ring-blue-500"
@@ -1181,12 +1182,12 @@ export function Identity() {
                       {rt.key}
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
 
               <div className="space-y-1">
                 <Label className="text-[11px]">2. Scope (Data Filter)</Label>
-                <select
+                <Select
                   value={userScope}
                   onChange={(e) => setUserScope(e.target.value as any)}
                   className="w-full h-8 px-2 bg-white border border-slate-300 rounded text-xs focus:ring-1 focus:ring-blue-500"
@@ -1195,12 +1196,12 @@ export function Identity() {
                   <option value="region">region (Region Hub)</option>
                   <option value="branch">branch (Branch Hub)</option>
                   <option value="global">global (Company-wide)</option>
-                </select>
+                </Select>
               </div>
 
               <div className="space-y-1">
                 <Label className="text-[11px]">3. Level (Authority)</Label>
-                <select
+                <Select
                   value={userLevel}
                   onChange={(e) => setUserLevel(e.target.value as any)}
                   className="w-full h-8 px-2 bg-white border border-slate-300 rounded text-xs focus:ring-1 focus:ring-blue-500 font-bold"
@@ -1208,7 +1209,7 @@ export function Identity() {
                   <option value="L1">L1 (Standard)</option>
                   <option value="L2">L2 (Override / Exceptions)</option>
                   <option value="L3">L3 (CFO / Owner Sign-off)</option>
-                </select>
+                </Select>
               </div>
             </div>
           </div>
@@ -1224,7 +1225,7 @@ export function Identity() {
             </div>
             <div className="space-y-1">
               <Label>Reporting Manager (RA-03)</Label>
-              <select
+              <Select
                 value={userReportingId || ''}
                 onChange={(e) =>
                   setUserReportingId(e.target.value ? Number(e.target.value) : undefined)
@@ -1239,7 +1240,7 @@ export function Identity() {
                       {mgr.name} ({mgr.designation})
                     </option>
                   ))}
-              </select>
+              </Select>
             </div>
           </div>
         </div>
@@ -1340,7 +1341,7 @@ export function Identity() {
         <div className="space-y-4 py-4 text-xs">
           <div className="space-y-1">
             <Label>Material Classification</Label>
-            <select
+            <Select
               value={scrapMaterial}
               onChange={(e) => setScrapMaterial(e.target.value)}
               className="w-full h-9 px-2 bg-white border border-slate-300 rounded text-xs focus:ring-1 focus:ring-blue-500"
@@ -1350,7 +1351,7 @@ export function Identity() {
               <option value="Salvageable Inverter PCBs">Salvageable Inverter PCBs</option>
               <option value="Transformer Core Scrap">Transformer Core Scrap</option>
               <option value="Aluminium Heat Sinks">Aluminium Heat Sinks</option>
-            </select>
+            </Select>
           </div>
 
           <div className="grid grid-cols-2 gap-4">

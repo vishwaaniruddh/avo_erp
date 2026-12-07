@@ -146,6 +146,31 @@ export interface Product {
   updated_at: string
 }
 
+export type StockPriceMode = 'latest_batch' | 'weighted_avg' | 'lot_only'
+
+export interface ProductPriceHistoryEntry {
+  id: number
+  product_id: number
+  change_source: 'STOCK_INWARD' | 'DIRECT_EDIT' | 'INITIAL_CREATE' | string
+  pricing_strategy: string
+  qty_before: number
+  qty_delta: number
+  qty_after: number
+  old_cost_price: number
+  new_cost_price: number
+  applied_cost_price: number
+  old_selling_price: number
+  new_selling_price: number
+  applied_selling_price: number
+  weighted_avg_cost: number
+  weighted_avg_selling: number
+  reference_id?: string | null
+  reason?: string | null
+  changed_by_id?: number | null
+  changed_by_name?: string | null
+  created_at: string
+}
+
 export interface Customer {
   id: number
   name: string
@@ -549,6 +574,7 @@ export interface SalesQuotation {
   is_below_msp: number
   msp_shortfall_amount: number
   approval_status: 'Draft' | 'Auto_Approved' | 'Pending_VP_Approval' | 'Approved' | 'Rejected'
+  auto_converted_to_so?: boolean
   converted_order_id?: number | null
   converted_order_number?: string | null
   approved_by_user_id?: number | null
@@ -1251,4 +1277,386 @@ export interface SiteSettings {
   updated_by_id?: number | null
   updated_by_name?: string | null
   updated_at?: string
+}
+
+// ==========================================
+// SHARED SERVICE 8 (SS8): METRICS, COCKPITS & 35 REPORTS ENGINE
+// ==========================================
+export interface Ss8MetricItem {
+  metric_code: string
+  display_name: string
+  source_entity: string
+  formula_sql: string
+  temporal_grain: string
+  unit_type: 'currency' | 'percent' | 'days' | 'number' | string
+  peer_comparator?: string | null
+  target_threshold?: number | null
+  alert_breach_direction?: 'gt' | 'lt' | string | null
+  drill_route?: string | null
+  description?: string | null
+  value: number
+  status: 'breach' | 'on_track' | string
+  meta?: Record<string, any>
+}
+
+export interface Ss8CockpitPanelItem {
+  title: string
+  subtext?: string
+  badge?: string
+  value: number
+  value_format?: 'currency' | 'percent' | 'number' | string
+  drill_url?: string
+}
+
+export interface Ss8CockpitPanel {
+  layout_id: string
+  role_type: string
+  panel_code: string
+  panel_title: string
+  widget_type: string
+  bound_metric_code: string
+  grid_position: { col: number; row: number; span: number }
+  config: { drill?: string; [key: string]: any }
+  refresh_interval_sec: number
+  is_active: boolean
+  metric?: Ss8MetricItem | null
+  payload: {
+    headline_value: number
+    unit_type: string
+    status: string
+    subtitle?: string
+    drill_url?: string
+    items?: Ss8CockpitPanelItem[]
+    kpis?: { label: string; value: string }[]
+    buckets?: { label: string; amount: number; qty?: number; tone: string; drill_url?: string }[]
+  }
+}
+
+export interface Ss8CockpitResponse {
+  role_type: string
+  branch_filter: string
+  panels: Ss8CockpitPanel[]
+  metrics: Record<string, Ss8MetricItem>
+  generated_at: string
+}
+
+export interface Ss8ReportSavedView {
+  view_id: string
+  report_code: string
+  base_query_id: string
+  user_id: string
+  view_name: string
+  description?: string
+  filter_criteria: Record<string, any>
+  grouping_columns: string[]
+  export_schedule_cron?: string | null
+  notification_channel: string
+  recipients: string[]
+  is_system_default: boolean
+}
+
+export interface Ss8ReportColumn {
+  key: string
+  label: string
+  format: 'text' | 'number' | 'currency' | 'percent' | 'date' | 'datetime' | 'badge' | string
+  align?: 'left' | 'right' | 'center'
+}
+
+export interface Ss8ReportRunResult {
+  view_id: string
+  report_code: string
+  base_query_id: string
+  title: string
+  description?: string
+  mode: string
+  columns: Ss8ReportColumn[]
+  rows: Record<string, any>[]
+  summary: Record<string, number | string>
+  pagination: {
+    page: number
+    limit: number
+    total: number
+    total_pages: number
+  }
+  filters_applied: Record<string, any>
+  csv_content?: string
+  filename?: string
+}
+
+export interface Ss8DispatchLog {
+  id: number
+  view_id?: string | null
+  report_code: string
+  channel: string
+  recipient_summary?: string | null
+  row_count: number
+  status: string
+  payload_preview?: string | null
+  dispatched_at: string
+}
+
+export interface Ss8WhatsAppBriefing {
+  channel: string
+  schedule: string
+  scope: string
+  message_text: string
+  indicators: {
+    closed_calls: number
+    total_calls: number
+    tat_sla_pct: number
+    first_time_fix: number
+    repeat_call_30d: number
+    hold_orders: number
+    pending_approvals: number
+    boot_stock_inr: number
+  }
+}
+
+// ==========================================
+// FULL-STACK OBSERVABILITY & SHA-256 AUDIT
+// ==========================================
+export interface TelemetryOverviewStats {
+  api_calls_total: number
+  api_errors_4xx_5xx: number
+  avg_api_latency_ms: number
+  ui_events_total: number
+  screen_views_total: number
+  downloads_total: number
+  business_audit_total: number
+}
+
+export interface ApiAccessLogEntry {
+  id: number
+  trace_id: string
+  user_id?: number | null
+  user_name?: string | null
+  user_role?: string | null
+  method: string
+  path: string
+  route_pattern?: string | null
+  query_params_json?: string | null
+  request_summary?: string | null
+  http_status: number
+  duration_ms: number
+  ip_address?: string | null
+  user_agent?: string | null
+  created_at: string
+}
+
+export interface UiTelemetryEventEntry {
+  id: number
+  session_id?: string | null
+  user_id?: number | null
+  user_name?: string | null
+  user_role?: string | null
+  event_type: string
+  route_path: string
+  element_label?: string | null
+  element_tag?: string | null
+  track_key?: string | null
+  meta_json?: string | null
+  viewport?: string | null
+  dwell_ms?: number | null
+  ip_address?: string | null
+  created_at: string
+}
+
+export interface DownloadAuditLogEntry {
+  id: number
+  user_id?: number | null
+  user_name?: string | null
+  user_role?: string | null
+  source_screen: string
+  download_type: string
+  reference_code?: string | null
+  filename: string
+  file_format: string
+  row_or_byte_count: number
+  filter_snapshot_json?: string | null
+  ip_address?: string | null
+  created_at: string
+}
+
+export interface AuditChainVerificationResult {
+  total_rows: number
+  legacy_pre_chain_rows: number
+  hash_chained_rows: number
+  broken_count: number
+  broken_ids: number[]
+  chain_intact: boolean
+  latest_hash: string
+  verified_at: string
+}
+
+// ==========================================
+// MODULE 01: SITES, DUAL-WARRANTY ASSETS & TEMP SITES
+// ==========================================
+export interface CustomerSite {
+  id: number
+  site_code: string
+  customer_id: number
+  customer_name: string
+  site_name: string
+  vertical: string
+  coverage_type: string
+  address?: string | null
+  state_name?: string | null
+  city_name?: string | null
+  pincode?: string | null
+  spoc_name?: string | null
+  spoc_phone?: string | null
+  spoc_email?: string | null
+  po_number?: string | null
+  po_date?: string | null
+  do_number?: string | null
+  do_date?: string | null
+  delivery_mode?: string | null
+  site_category?: string | null
+  pm_interval_months?: number
+  buyer_address?: string | null
+  buyer_gstin?: string | null
+  salesperson_name?: string | null
+  sites_batch_count?: number
+  bank_end_user?: string | null
+  area_landmark?: string | null
+  branch_id?: number | null
+  branch_name?: string | null
+  others_description?: string | null
+  others_rate?: number
+  has_buyback?: number | boolean
+  buyback_details?: string | null
+  buyback_amount_inr?: number
+  coverage_start?: string | null
+  coverage_end?: string | null
+  is_active: number | boolean
+  in_warranty_count?: number
+  out_warranty_count?: number
+  assigned_engineers_count?: number
+  created_at: string
+}
+
+export interface SiteAsset {
+  id: number
+  site_id?: number | null
+  customer_id?: number | null
+  product_id?: number | null
+  sku?: string | null
+  product_name: string
+  serial_number: string
+  capacity_kva?: string | null
+  battery_bank_details?: string | null
+  installation_date?: string | null
+  coverage_status: 'IN_WARRANTY' | 'AMC_ACTIVE' | 'OUT_OF_WARRANTY' | 'RENTAL_OPEX' | string
+  warranty_start?: string | null
+  warranty_end?: string | null
+  amc_start?: string | null
+  amc_end?: string | null
+  rate_card_per_visit_inr: number
+  pending_checker_status?: string | null
+}
+
+export interface SiteEngineerMapping {
+  id: number
+  site_id: number
+  engineer_user_id: number
+  engineer_name: string
+  role_tag: string
+  distance_km: number
+  is_active: number | boolean
+}
+
+export interface TempSiteRecord {
+  id: number
+  temp_site_code: string
+  customer_name: string
+  contact_person?: string | null
+  contact_phone?: string | null
+  address?: string | null
+  pincode?: string | null
+  branch_name?: string | null
+  reported_asset_model?: string | null
+  reported_serial?: string | null
+  reported_issue: string
+  status: string
+  elapsed_days: number
+  ageing_bucket: string
+  estimated_cost_to_serve_inr: number
+  dues_collected_inr: number
+  converted_site_id?: number | null
+  closure_reason_code?: string | null
+  opened_at: string
+}
+
+// ==========================================
+// MODULE 05 (SS3): APPROVAL ENGINE & DELEGATION
+// ==========================================
+export interface ApprovalChainTier {
+  id: number
+  chain_code: string
+  tier_order: number
+  tier_label: string
+  primary_role_type: string
+  primary_level?: string | null
+  delegate_role_type?: string | null
+  tier_sla_hours: number
+}
+
+export interface ApprovalChain {
+  chain_code: string
+  display_name: string
+  source_module: string
+  escalation_sla_hours: number
+  hard_breach_days: number
+  is_terminal_no_escalation: boolean
+  description?: string | null
+  is_active: boolean
+  tiers: ApprovalChainTier[]
+}
+
+export interface ApprovalRequestItem {
+  request_id: string
+  chain_code: string
+  chain_name?: string
+  source_module?: string
+  entity_type: string
+  entity_id: string
+  entity_ref?: string | null
+  subject: string
+  monetary_value_inr: number
+  requester_id: number
+  requester_name: string
+  current_tier_order: number
+  max_tier_order: number
+  current_tier_label?: string
+  primary_role_type?: string
+  delegate_role_type?: string | null
+  diff_payload?: { old?: Record<string, any>; new?: Record<string, any>; [key: string]: any }
+  status: 'PENDING' | 'ESCALATED' | 'APPROVED' | 'REJECTED' | string
+  tier_due_at: string
+  is_overdue: number | boolean
+  is_red_breach_7d: number | boolean
+  ageing_days?: number
+  created_at: string
+  decided_at?: string | null
+  actions?: {
+    id: number
+    tier_order: number
+    actor_name: string
+    acted_via_delegation: number | boolean
+    decision: string
+    remarks?: string | null
+    created_at: string
+  }[]
+}
+
+export interface HrLeaveEntry {
+  id: number
+  user_id: number
+  user_name: string
+  leave_from: string
+  leave_to: string
+  leave_type: string
+  delegate_user_id?: number | null
+  delegate_user_name?: string | null
+  hr_sync_status: string
 }

@@ -42,6 +42,7 @@ import {
 } from '@/lib/validation'
 import type { CityMaster, CountryMaster, CourierMaster, StateMaster, ZoneMaster, Customer } from '@/types'
 
+import { Select } from '@/components/ui/searchable-select'
 type MasterTab =
   | 'cities'
   | 'states'
@@ -214,26 +215,43 @@ export function MastersPage() {
   const { data: countries = [], isLoading: loadingCountries } = useQuery({
     queryKey: ['masters-countries'],
     queryFn: () => mastersApi.getCountries(),
+    enabled: activeTab === 'countries' || activeTab === 'states' || activeTab === 'cities',
+    staleTime: 300000,
   })
 
   const { data: states = [], isLoading: loadingStates } = useQuery({
     queryKey: ['masters-states'],
     queryFn: () => mastersApi.getStates(),
+    enabled: activeTab === 'states' || activeTab === 'cities' || (activeTab === 'customers' && isFormOpen),
+    staleTime: 300000,
   })
 
   const { data: cities = [], isLoading: loadingCities } = useQuery({
     queryKey: ['masters-cities'],
     queryFn: () => mastersApi.getCities(),
+    enabled: activeTab === 'cities',
+    staleTime: 300000,
+  })
+
+  const { data: customerModalCities = [] } = useQuery({
+    queryKey: ['masters-cities-by-state', customerStateId],
+    queryFn: () => mastersApi.getCities({ state_id: Number(customerStateId) }),
+    enabled: activeTab === 'customers' && isFormOpen && Boolean(customerStateId),
+    staleTime: 300000,
   })
 
   const { data: zones = [], isLoading: loadingZones } = useQuery({
     queryKey: ['masters-zones'],
     queryFn: () => mastersApi.getZones(),
+    enabled: activeTab === 'zones' || activeTab === 'states' || (activeTab === 'customers' && isFormOpen),
+    staleTime: 300000,
   })
 
   const { data: couriers = [], isLoading: loadingCouriers } = useQuery({
     queryKey: ['masters-couriers'],
     queryFn: () => mastersApi.getCouriers(),
+    enabled: activeTab === 'couriers',
+    staleTime: 300000,
   })
 
   const invalidateMasterQueries = (tab: MasterTab) => {
@@ -1151,7 +1169,7 @@ export function MastersPage() {
 
                 {(activeTab === 'states' || activeTab === 'cities') && (
                   <>
-                    <select
+                    <Select
                       aria-label="Filter by country"
                       value={countryFilter}
                       onChange={(e) => {
@@ -1167,8 +1185,8 @@ export function MastersPage() {
                           {c.name} ({c.code})
                         </option>
                       ))}
-                    </select>
-                    <select
+                    </Select>
+                    <Select
                       aria-label="Filter by zone"
                       value={zoneFilter}
                       onChange={(e) => {
@@ -1183,13 +1201,13 @@ export function MastersPage() {
                           {z.name}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </>
                 )}
 
                 {activeTab === 'cities' && (
                   <>
-                    <select
+                    <Select
                       aria-label="Filter by state"
                       value={stateFilter}
                       onChange={(e) => {
@@ -1204,8 +1222,8 @@ export function MastersPage() {
                           {s.name}
                         </option>
                       ))}
-                    </select>
-                    <select
+                    </Select>
+                    <Select
                       aria-label="Filter by city tier"
                       value={tierFilter}
                       onChange={(e) => {
@@ -1218,12 +1236,12 @@ export function MastersPage() {
                       <option value="Tier-1">Tier-1</option>
                       <option value="Tier-2">Tier-2</option>
                       <option value="Tier-3">Tier-3</option>
-                    </select>
+                    </Select>
                   </>
                 )}
 
                 {activeTab !== 'customers' && (
-                  <select
+                  <Select
                     aria-label="Filter by status"
                     value={statusFilter}
                     onChange={(e) => {
@@ -1235,7 +1253,7 @@ export function MastersPage() {
                     <option value="ALL">All Status</option>
                     <option value="active">Active</option>
                     <option value="inactive">Inactive</option>
-                  </select>
+                  </Select>
                 )}
 
                 {hasActiveFilters && (
@@ -1674,7 +1692,7 @@ export function MastersPage() {
                   <Label htmlFor="cityCountrySelect" className="text-[11px] font-medium text-zinc-700">
                     Country
                   </Label>
-                  <select
+                  <Select
                     id="cityCountrySelect"
                     value={cityCountryId}
                     onChange={(e) => {
@@ -1693,13 +1711,13 @@ export function MastersPage() {
                         {c.name} ({c.code})
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
                 <div>
                   <Label htmlFor="cityStateSelect" className="text-[11px] font-medium text-zinc-700">
                     State *
                   </Label>
-                  <select
+                  <Select
                     id="cityStateSelect"
                     required
                     value={cityStateId}
@@ -1712,7 +1730,7 @@ export function MastersPage() {
                         {s.name}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
               </div>
               <div className="grid grid-cols-3 gap-2">
@@ -1732,7 +1750,7 @@ export function MastersPage() {
                   <Label htmlFor="cityTierSelect" className="text-[11px] font-medium text-zinc-700">
                     City Tier
                   </Label>
-                  <select
+                  <Select
                     id="cityTierSelect"
                     value={cityTier}
                     onChange={(e) => setCityTier(e.target.value)}
@@ -1741,7 +1759,7 @@ export function MastersPage() {
                     <option value="Tier-1">Tier-1</option>
                     <option value="Tier-2">Tier-2</option>
                     <option value="Tier-3">Tier-3</option>
-                  </select>
+                  </Select>
                 </div>
                 <div>
                   <Label htmlFor="cityRegionInput" className="text-[11px] font-medium text-zinc-700">
@@ -1819,7 +1837,7 @@ export function MastersPage() {
                   <Label htmlFor="stateCountrySelect" className="text-[11px] font-medium text-zinc-700">
                     Country *
                   </Label>
-                  <select
+                  <Select
                     id="stateCountrySelect"
                     required
                     value={stateCountryId}
@@ -1832,7 +1850,7 @@ export function MastersPage() {
                         {c.name} ({c.code})
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-2">
@@ -1840,7 +1858,7 @@ export function MastersPage() {
                   <Label htmlFor="stateZoneSelect" className="text-[11px] font-medium text-zinc-700">
                     Operational Zone
                   </Label>
-                  <select
+                  <Select
                     id="stateZoneSelect"
                     value={stateZoneId}
                     onChange={(e) => setStateZoneId(e.target.value)}
@@ -1852,7 +1870,7 @@ export function MastersPage() {
                         {z.name} ({z.code})
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
                 <div>
                   <Label htmlFor="stateCircleInput" className="text-[11px] font-medium text-zinc-700">
@@ -2226,7 +2244,7 @@ export function MastersPage() {
                     <Label htmlFor="custZoneSelect" className="text-[10px] font-medium text-zinc-600">
                       Zone
                     </Label>
-                    <select
+                    <Select
                       id="custZoneSelect"
                       value={customerZoneId}
                       onChange={(e) => {
@@ -2242,13 +2260,13 @@ export function MastersPage() {
                           {z.name}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </div>
                   <div>
                     <Label htmlFor="custStateSelect" className="text-[10px] font-medium text-zinc-600">
                       State
                     </Label>
-                    <select
+                    <Select
                       id="custStateSelect"
                       value={customerStateId}
                       onChange={(e) => {
@@ -2268,37 +2286,32 @@ export function MastersPage() {
                             {s.name}
                           </option>
                         ))}
-                    </select>
+                    </Select>
                   </div>
                   <div>
                     <Label htmlFor="custCitySelect" className="text-[10px] font-medium text-zinc-600">
                       City / District
                     </Label>
-                    <select
+                    <Select
                       id="custCitySelect"
                       value={customerCityId}
+                      disabled={!customerStateId}
                       onChange={(e) => {
                         const cid = e.target.value
                         setCustomerCityId(cid)
-                        const ct = cities.find((c) => String(c.id) === cid)
+                        const ct = customerModalCities.find((c) => String(c.id) === cid)
                         if (ct?.state_id) setCustomerStateId(String(ct.state_id))
                         if (ct?.zone_id) setCustomerZoneId(String(ct.zone_id))
                       }}
                       className="w-full h-7 text-[11px] px-1.5 rounded border border-zinc-200 bg-white mt-0.5"
                     >
-                      <option value="">Select City</option>
-                      {cities
-                        .filter((c) => {
-                          if (customerStateId) return String(c.state_id) === customerStateId
-                          if (customerZoneId) return String(c.zone_id || '') === customerZoneId
-                          return true
-                        })
-                        .map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.name}
-                          </option>
-                        ))}
-                    </select>
+                      <option value="">{customerStateId ? 'Select City' : '-- Select State First --'}</option>
+                      {customerModalCities.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </Select>
                   </div>
                 </div>
               </div>

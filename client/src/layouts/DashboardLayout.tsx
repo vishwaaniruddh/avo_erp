@@ -3,9 +3,11 @@ import { Outlet, Navigate, useLocation } from 'react-router-dom'
 import { Sidebar } from './Sidebar'
 import { Navbar } from './Navbar'
 import { useAuthStore } from '@/store/authStore'
+import { useTelemetryMonitor } from '@/lib/telemetry'
 
 export function DashboardLayout() {
   const { isAuthenticated } = useAuthStore()
+  useTelemetryMonitor(isAuthenticated)
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
     try {
@@ -38,7 +40,7 @@ export function DashboardLayout() {
   }
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-slate-50 relative">
+    <div className="flex h-screen w-screen overflow-clip bg-slate-50 relative">
       {/* Mobile Drawer Backdrop */}
       {mobileSidebarOpen && (
         <div
@@ -57,7 +59,7 @@ export function DashboardLayout() {
       />
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
+      <div className="flex-1 flex flex-col min-w-0 h-full overflow-clip">
         <Navbar
           onToggleMenu={() => setMobileSidebarOpen((prev) => !prev)}
           isSidebarCollapsed={sidebarCollapsed}

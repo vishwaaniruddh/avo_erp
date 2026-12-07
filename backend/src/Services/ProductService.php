@@ -10,6 +10,107 @@ use App\Models\Product;
 class ProductService
 {
     private const CACHE_KEY_ALL = 'products:all';
+    private static bool $priceHistorySchemaEnsured = false;
+
+    public static function ensurePriceHistorySchema(?\PDO $pdo = null): void
+    {
+        if (self::$priceHistorySchemaEnsured) {
+            return;
+        }
+        $pdo = $pdo ?? Database::getConnection();
+        $driver = (string) $pdo->getAttribute(\PDO::ATTR_DRIVER_NAME);
+        $pk = ($driver === 'mysql')
+            ? 'INT NOT NULL AUTO_INCREMENT PRIMARY KEY'
+            : 'INTEGER PRIMARY KEY AUTOINCREMENT';
+
+        $pdo->exec("
+            CREATE TABLE IF NOT EXISTS product_price_history (
+                id {$pk},
+                product_id INT NOT NULL,
+                change_source VARCHAR(40) NOT NULL DEFAULT 'STOCK_INWARD',
+                pricing_strategy VARCHAR(30) NOT NULL DEFAULT 'latest_batch',
+                qty_before INT NOT NULL DEFAULT 0,
+                qty_delta INT NOT NULL DEFAULT 0,
+                qty_after INT NOT NULL DEFAULT 0,
+                old_cost_price DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+                new_cost_price DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+                applied_cost_price DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+                old_selling_price DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+                new_selling_price DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+                applied_selling_price DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+                weighted_avg_cost DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+                weighted_avg_selling DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+                reference_id VARCHAR(100) NULL,
+                reason TEXT NULL,
+                changed_by_id INT NULL,
+                changed_by_name VARCHAR(120) NULL,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            )
+        ");
+        if ($driver === 'sqlite') {
+            $pdo->exec("CREATE INDEX IF NOT EXISTS idx_pph_product ON product_price_history (product_id, id)");
+        } else {
+            $idxStmt = $pdo->prepare("SHOW INDEX FROM product_price_history WHERE Key_name = 'idx_pph_product'");
+            $idxStmt->execute();
+            if (!$idxStmt->fetch()) {
+                $pdo->exec("CREATE INDEX idx_pph_product ON product_price_history (product_id, id)");
+            }
+        }
+        self::$priceHistorySchemaEnsured = true;
+    }
+
+    private static function recordPriceHistory(\PDO $pdo, array $entry): void
+    {
+        $stmt = $pdo->prepare("
+            INSERT INTO product_price_history (
+                product_id, change_source, pricing_strategy,
+                qty_before, qty_delta, qty_after,
+                old_cost_price, new_cost_price, applied_cost_price,
+                old_selling_price, new_selling_price, applied_selling_price,
+                weighted_avg_cost, weighted_avg_selling,
+                reference_id, reason, changed_by_id, changed_by_name
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ");
+        $stmt->execute([
+            (int) $entry['product_id'],
+            (string) ($entry['change_source'] ?? 'STOCK_INWARD'),
+            (string) ($entry['pricing_strategy'] ?? 'latest_batch'),
+            (int) ($entry['qty_before'] ?? 0),
+            (int) ($entry['qty_delta'] ?? 0),
+            (int) ($entry['qty_after'] ?? 0),
+            round((float) ($entry['old_cost_price'] ?? 0), 2),
+            round((float) ($entry['new_cost_price'] ?? 0), 2),
+            round((float) ($entry['applied_cost_price'] ?? 0), 2),
+            round((float) ($entry['old_selling_price'] ?? 0), 2),
+            round((float) ($entry['new_selling_price'] ?? 0), 2),
+            round((float) ($entry['applied_selling_price'] ?? 0), 2),
+            round((float) ($entry['weighted_avg_cost'] ?? 0), 2),
+            round((float) ($entry['weighted_avg_selling'] ?? 0), 2),
+            $entry['reference_id'] ?? null,
+            $entry['reason'] ?? null,
+            isset($entry['changed_by_id']) ? (int) $entry['changed_by_id'] : null,
+            $entry['changed_by_name'] ?? 'User',
+        ]);
+    }
+
+    public static function getPriceHistory(int $productId): array
+    {
+        $product = Product::find($productId);
+        if (!$product) {
+            throw new \RuntimeException("Product #{$productId} not found");
+        }
+        $pdo = Database::getConnection();
+        self::ensurePriceHistorySchema($pdo);
+        $stmt = $pdo->prepare("
+            SELECT *
+            FROM product_price_history
+            WHERE product_id = ?
+            ORDER BY id DESC
+            LIMIT 50
+        ");
+        $stmt->execute([$productId]);
+        return $stmt->fetchAll(\PDO::FETCH_ASSOC);
+    }
 
     public static function getAll(): array
     {
@@ -29,8 +130,12 @@ class ProductService
         $params = [];
 
         if ($search !== '') {
-            $where .= ' AND (name LIKE :search OR sku LIKE :search OR category LIKE :search OR description LIKE :search)';
-            $params[':search'] = "%{$search}%";
+            $term = "%{$search}%";
+            $where .= ' AND (name LIKE :search_name OR sku LIKE :search_sku OR category LIKE :search_cat OR description LIKE :search_desc)';
+            $params[':search_name'] = $term;
+            $params[':search_sku'] = $term;
+            $params[':search_cat'] = $term;
+            $params[':search_desc'] = $term;
         }
 
         $category = trim((string) ($filters['category'] ?? ''));
@@ -113,8 +218,34 @@ class ProductService
             'unit' => $data['unit'] ?? 'pcs',
         ];
 
+        $pdo = Database::getConnection();
+        self::ensurePriceHistorySchema($pdo);
+
         $id = Product::insert($insertData);
         CacheManager::delete(self::CACHE_KEY_ALL);
+
+        if ($insertData['cost_price'] > 0 || $insertData['selling_price'] > 0) {
+            self::recordPriceHistory($pdo, [
+                'product_id' => $id,
+                'change_source' => 'INITIAL_CREATE',
+                'pricing_strategy' => 'initial',
+                'qty_before' => 0,
+                'qty_delta' => $insertData['stock_quantity'],
+                'qty_after' => $insertData['stock_quantity'],
+                'old_cost_price' => 0,
+                'new_cost_price' => $insertData['cost_price'],
+                'applied_cost_price' => $insertData['cost_price'],
+                'old_selling_price' => 0,
+                'new_selling_price' => $insertData['selling_price'],
+                'applied_selling_price' => $insertData['selling_price'],
+                'weighted_avg_cost' => $insertData['cost_price'],
+                'weighted_avg_selling' => $insertData['selling_price'],
+                'reference_id' => 'SKU-' . $insertData['sku'],
+                'reason' => 'Initial catalog product price registration',
+                'changed_by_id' => (int) ($user['id'] ?? 1),
+                'changed_by_name' => (string) ($user['name'] ?? 'User'),
+            ]);
+        }
 
         AuditLog::log(
             $user['id'],
@@ -161,17 +292,64 @@ class ProductService
             throw new \RuntimeException('Product not found');
         }
 
+        $pdo = Database::getConnection();
+        self::ensurePriceHistorySchema($pdo);
+
         $updateData = [];
+        if (isset($data['sku']) && trim((string) $data['sku']) !== '') {
+            $newSku = strtoupper(trim((string) $data['sku']));
+            if (strcasecmp($newSku, (string) $existing['sku']) !== 0) {
+                $dup = Product::findBySku($newSku);
+                if ($dup && (int) $dup['id'] !== $id) {
+                    throw new \InvalidArgumentException("Another product with SKU '{$newSku}' already exists.");
+                }
+                $updateData['sku'] = $newSku;
+            }
+        }
+
         $fields = ['name', 'description', 'category', 'cost_price', 'selling_price', 'tax_rate', 'stock_quantity', 'reorder_level', 'unit'];
         foreach ($fields as $field) {
-            if (isset($data[$field])) {
-                $updateData[$field] = $data[$field];
+            if (array_key_exists($field, $data) && $data[$field] !== null) {
+                $updateData[$field] = in_array($field, ['cost_price', 'selling_price', 'tax_rate'], true)
+                    ? max(0, (float) $data[$field])
+                    : (in_array($field, ['stock_quantity', 'reorder_level'], true)
+                        ? max(0, (int) $data[$field])
+                        : $data[$field]);
             }
         }
         $updateData['updated_at'] = date('Y-m-d H:i:s');
 
         Product::update($id, $updateData);
         CacheManager::delete(self::CACHE_KEY_ALL);
+
+        $oldCost = round((float) ($existing['cost_price'] ?? 0), 2);
+        $oldSelling = round((float) ($existing['selling_price'] ?? 0), 2);
+        $newCost = isset($updateData['cost_price']) ? round((float) $updateData['cost_price'], 2) : $oldCost;
+        $newSelling = isset($updateData['selling_price']) ? round((float) $updateData['selling_price'], 2) : $oldSelling;
+
+        if (abs($newCost - $oldCost) >= 0.005 || abs($newSelling - $oldSelling) >= 0.005) {
+            $currQty = isset($updateData['stock_quantity']) ? (int) $updateData['stock_quantity'] : (int) $existing['stock_quantity'];
+            self::recordPriceHistory($pdo, [
+                'product_id' => $id,
+                'change_source' => 'DIRECT_EDIT',
+                'pricing_strategy' => 'direct_edit',
+                'qty_before' => $currQty,
+                'qty_delta' => 0,
+                'qty_after' => $currQty,
+                'old_cost_price' => $oldCost,
+                'new_cost_price' => $newCost,
+                'applied_cost_price' => $newCost,
+                'old_selling_price' => $oldSelling,
+                'new_selling_price' => $newSelling,
+                'applied_selling_price' => $newSelling,
+                'weighted_avg_cost' => $newCost,
+                'weighted_avg_selling' => $newSelling,
+                'reference_id' => 'EDIT-' . date('Ymd-His'),
+                'reason' => trim((string) ($data['price_change_reason'] ?? '')) ?: 'Direct product & price edit from Product Catalog',
+                'changed_by_id' => (int) ($user['id'] ?? 1),
+                'changed_by_name' => (string) ($user['name'] ?? 'User'),
+            ]);
+        }
 
         AuditLog::log(
             $user['id'],
@@ -232,6 +410,7 @@ class ProductService
         }
 
         $pdo = Database::getConnection();
+        self::ensurePriceHistorySchema($pdo);
         $warehouseId = !empty($meta['warehouse_id']) ? (int) $meta['warehouse_id'] : null;
         $warehouseName = null;
         $binBefore = null;
@@ -288,10 +467,75 @@ class ProductService
                 }
             }
 
-            Product::update($productId, [
+            $oldCost = round((float) ($product['cost_price'] ?? 0), 2);
+            $oldSelling = round((float) ($product['selling_price'] ?? 0), 2);
+
+            $hasNewCost = isset($meta['new_cost_price']) && $meta['new_cost_price'] !== '' && $meta['new_cost_price'] !== null && is_numeric($meta['new_cost_price']);
+            $hasNewSelling = isset($meta['new_selling_price']) && $meta['new_selling_price'] !== '' && $meta['new_selling_price'] !== null && is_numeric($meta['new_selling_price']);
+            $rawStrategy = strtolower(trim((string) ($meta['price_mode'] ?? 'latest_batch')));
+            $priceStrategy = in_array($rawStrategy, ['latest_batch', 'weighted_avg', 'lot_only'], true)
+                ? $rawStrategy
+                : 'latest_batch';
+
+            $productUpdate = [
                 'stock_quantity' => $newStock,
                 'updated_at' => date('Y-m-d H:i:s'),
-            ]);
+            ];
+
+            $snapshotCost = $oldCost;
+            if ($quantityDelta > 0 && ($hasNewCost || $hasNewSelling)) {
+                $batchCost = $hasNewCost ? round(max(0, (float) $meta['new_cost_price']), 2) : $oldCost;
+                $batchSelling = $hasNewSelling ? round(max(0, (float) $meta['new_selling_price']), 2) : $oldSelling;
+                $snapshotCost = $hasNewCost ? $batchCost : $oldCost;
+
+                $weightedCost = ($oldStock > 0 && $oldCost > 0)
+                    ? round((($oldStock * $oldCost) + ($quantityDelta * $batchCost)) / max(1, $newStock), 2)
+                    : $batchCost;
+                $weightedSelling = ($oldStock > 0 && $oldSelling > 0)
+                    ? round((($oldStock * $oldSelling) + ($quantityDelta * $batchSelling)) / max(1, $newStock), 2)
+                    : $batchSelling;
+
+                if ($priceStrategy === 'weighted_avg') {
+                    $appliedCost = $hasNewCost ? $weightedCost : $oldCost;
+                    $appliedSelling = $hasNewSelling ? $weightedSelling : $oldSelling;
+                } elseif ($priceStrategy === 'lot_only') {
+                    $appliedCost = $oldCost;
+                    $appliedSelling = $oldSelling;
+                } else {
+                    $appliedCost = $hasNewCost ? $batchCost : $oldCost;
+                    $appliedSelling = $hasNewSelling ? $batchSelling : $oldSelling;
+                }
+
+                if ($hasNewCost) {
+                    $productUpdate['cost_price'] = $appliedCost;
+                }
+                if ($hasNewSelling) {
+                    $productUpdate['selling_price'] = $appliedSelling;
+                }
+
+                self::recordPriceHistory($pdo, [
+                    'product_id' => $productId,
+                    'change_source' => 'STOCK_INWARD',
+                    'pricing_strategy' => $priceStrategy,
+                    'qty_before' => $oldStock,
+                    'qty_delta' => $quantityDelta,
+                    'qty_after' => $newStock,
+                    'old_cost_price' => $oldCost,
+                    'new_cost_price' => $batchCost,
+                    'applied_cost_price' => $appliedCost,
+                    'old_selling_price' => $oldSelling,
+                    'new_selling_price' => $batchSelling,
+                    'applied_selling_price' => $appliedSelling,
+                    'weighted_avg_cost' => $weightedCost,
+                    'weighted_avg_selling' => $weightedSelling,
+                    'reference_id' => $refId ?: ('ADJ-' . date('Ymd-His')),
+                    'reason' => $cleanReason,
+                    'changed_by_id' => (int) ($user['id'] ?? 1),
+                    'changed_by_name' => (string) ($user['name'] ?? 'User'),
+                ]);
+            }
+
+            Product::update($productId, $productUpdate);
 
             $poolLabel = $warehouseName ? "{$warehouseName} · GOOD_STOCK" : 'Product Catalog Stock Pool';
             $sourceLoc = trim((string) ($meta['source_location'] ?? ''));
@@ -343,7 +587,7 @@ class ProductService
                 'reference_type' => $warehouseId ? 'WarehouseCatalogSync' : 'ProductCatalog',
                 'reference_id' => $refId ?: ('ADJ-' . date('Ymd-His')),
                 'reason' => $cleanReason,
-                'unit_cost_snapshot' => (float) ($product['cost_price'] ?? 0),
+                'unit_cost_snapshot' => $snapshotCost,
                 'performed_by_id' => (int) ($user['id'] ?? 1),
                 'performed_by_name' => (string) ($user['name'] ?? 'User'),
                 'performed_by_role' => (string) ($user['role'] ?? 'admin'),

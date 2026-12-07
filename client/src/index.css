@@ -67,7 +67,8 @@ body {
 }
 
 select:not([data-box-control]),
-textarea:not([data-box-control]) {
+textarea:not([data-box-control]),
+.searchable-select-trigger:not([data-box-control]) {
   border-top-width: 0 !important;
   border-left-width: 0 !important;
   border-right-width: 0 !important;
@@ -76,11 +77,12 @@ textarea:not([data-box-control]) {
   box-shadow: none !important;
 }
 
-select:not(.bg-slate-800):not([data-box-control]) {
+select:not(.bg-slate-800):not([data-box-control]),
+.searchable-select-trigger:not(.bg-slate-800):not([data-box-control]) {
   background-color: transparent !important;
   border-bottom-color: #d4d4d8 !important;
   padding-left: 0.25rem;
-  padding-right: 1.25rem;
+  padding-right: 0.375rem;
 }
 
 textarea:not(.bg-slate-800):not([data-box-control]) {
@@ -91,7 +93,8 @@ textarea:not(.bg-slate-800):not([data-box-control]) {
 }
 
 select:not(.bg-slate-800):not([data-box-control]):focus,
-textarea:not(.bg-slate-800):not([data-box-control]):focus {
+textarea:not(.bg-slate-800):not([data-box-control]):focus,
+.searchable-select-trigger:not(.bg-slate-800):not([data-box-control]):focus {
   outline: none;
   border-bottom-color: #18181b !important;
   --tw-ring-shadow: 0 0 #0000 !important;

@@ -26,6 +26,7 @@ import { AccessDeniedPage } from './AccessDeniedPage'
 import { isValidPhone, isValidEmail, sanitizePhoneInput, getPhoneError, getEmailError } from '@/lib/validation'
 import type { SalesLead, SalesQuotation } from '@/types'
 
+import { Select } from '@/components/ui/searchable-select'
 interface QuoteLineItem {
   id: string
   product_id?: number
@@ -347,6 +348,17 @@ export function CreateQuotationPage() {
   const grossSubtotal = equipmentSubtotal + servicesSubtotal
 
   // Floor MSP & Cost calculations for internal governance
+  const productSelectOptions = useMemo(
+    () => [
+      { value: '', label: '-- Choose from Master Catalog (or enter manually) --' },
+      ...dbProducts.map((p: any) => ({
+        value: String(p.id),
+        label: `${p.sku} • ${p.name}`,
+      })),
+    ],
+    [dbProducts]
+  )
+
   const totalMspFloor = useMemo(() => {
     return items.reduce((sum, item) => {
       const qty = Math.max(1, Number(item.quantity || 1))
@@ -413,10 +425,14 @@ export function CreateQuotationPage() {
         : salesApi.createQuote(payload),
     onSuccess: (data: SalesQuotation) => {
       queryClient.invalidateQueries({ queryKey: ['sales-quotes'] })
+      queryClient.invalidateQueries({ queryKey: ['sales-milestones'] })
+      queryClient.invalidateQueries({ queryKey: ['sales-leads'] })
+      queryClient.invalidateQueries({ queryKey: ['orders'] })
       if (quoteId) {
         queryClient.invalidateQueries({ queryKey: ['sales-quote-detail', quoteId] })
       }
-      navigate(isEditMode && quoteId ? `/sales/quotes/${quoteId}` : '/sales/quotes')
+      const targetId = isEditMode && quoteId ? quoteId : data?.id
+      navigate(targetId ? `/sales/quotes/${targetId}` : '/sales/quotes')
     },
     onError: (err: any) => {
       setFeedback({
@@ -612,7 +628,7 @@ export function CreateQuotationPage() {
               <Label className="text-xs font-semibold text-zinc-700 block mb-1">
                 Link to Active Commercial Lead (Optional)
               </Label>
-              <select
+              <Select
                 value={selectedLeadId || ''}
                 onChange={(e) => handleLeadSelect(e.target.value ? Number(e.target.value) : '')}
                 className="h-8 w-full px-2 text-xs border border-zinc-200 rounded-md bg-white text-zinc-800"
@@ -623,7 +639,7 @@ export function CreateQuotationPage() {
                     {l.lead_number} &bull; {l.company_name} ({l.sale_type.replace('_', ' ')})
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
 
             {/* Commercial Sale Type */}
@@ -631,7 +647,7 @@ export function CreateQuotationPage() {
               <Label className="text-xs font-semibold text-zinc-700 block mb-1">
                 Commercial Sale Type *
               </Label>
-              <select
+              <Select
                 value={saleType}
                 onChange={(e) => setSaleType(e.target.value)}
                 className="h-8 w-full px-2 text-xs border border-zinc-200 rounded-md bg-white text-zinc-800 font-medium"
@@ -640,7 +656,7 @@ export function CreateQuotationPage() {
                 <option value="SI_Bid">System Integrator (SI) Multi-Bid</option>
                 <option value="Distributor_Dealer">Distributor / Dealer Partner</option>
                 <option value="Direct_Bid">Government / PSU Direct Bid</option>
-              </select>
+              </Select>
             </div>
           </div>
 
@@ -702,7 +718,7 @@ export function CreateQuotationPage() {
 
             <div>
               <Label className="text-xs font-semibold text-zinc-700 block mb-1">Quotation Validity</Label>
-              <select
+              <Select
                 value={validUntilDays}
                 onChange={(e) => setValidUntilDays(Number(e.target.value))}
                 className="h-8 w-full px-2 text-xs border border-zinc-200 rounded-md bg-white text-zinc-800"
@@ -712,7 +728,7 @@ export function CreateQuotationPage() {
                 <option value={45}>45 Days Validity</option>
                 <option value={60}>60 Days Validity</option>
                 <option value={90}>90 Days (Government / RFP)</option>
-              </select>
+              </Select>
             </div>
           </div>
         </CardContent>
@@ -774,18 +790,12 @@ export function CreateQuotationPage() {
 
                     {/* Item Name / Catalog Select */}
                     <TableCell className="space-y-1 py-2">
-                      <select
+                      <Select
                         value={item.product_id || ''}
+                        options={productSelectOptions}
                         onChange={(e) => handleCatalogSelect(idx, Number(e.target.value))}
                         className="h-7 w-full px-2 text-[11px] border border-zinc-200 rounded bg-white text-zinc-700"
-                      >
-                        <option value="">-- Choose from Master Catalog (or enter manually) --</option>
-                        {dbProducts.map((p: any) => (
-                          <option key={p.id} value={p.id}>
-                            {p.sku} &bull; {p.name}
-                          </option>
-                        ))}
-                      </select>
+                      />
                       <Input
                         value={item.product_name}
                         placeholder="e.g. AVO 60kVA 3-Phase Online UPS with 120V Lithium Rack"
@@ -817,7 +827,7 @@ export function CreateQuotationPage() {
 
                     {/* Base Warranty */}
                     <TableCell className="py-2">
-                      <select
+                      <Select
                         value={item.warranty_terms}
                         onChange={(e) => handleItemChange(idx, 'warranty_terms', e.target.value)}
                         className="h-7 w-full px-2 text-[11px] border border-zinc-200 rounded bg-white text-zinc-700"
@@ -827,7 +837,7 @@ export function CreateQuotationPage() {
                             {w}
                           </option>
                         ))}
-                      </select>
+                      </Select>
                     </TableCell>
 
                     {/* Price (Quoted Unit Price) */}
@@ -843,7 +853,7 @@ export function CreateQuotationPage() {
 
                     {/* Extended Warranty */}
                     <TableCell className="py-2">
-                      <select
+                      <Select
                         value={item.extended_warranty}
                         onChange={(e) => handleItemChange(idx, 'extended_warranty', e.target.value)}
                         className="h-7 w-full px-2 text-[11px] border border-zinc-200 rounded bg-white text-zinc-700"
@@ -853,7 +863,7 @@ export function CreateQuotationPage() {
                             {ew}
                           </option>
                         ))}
-                      </select>
+                      </Select>
                     </TableCell>
 
                     {/* Extended Warranty Price */}
@@ -1010,7 +1020,7 @@ export function CreateQuotationPage() {
                 <div className="space-y-2.5 pt-2 border-t border-zinc-200/80 text-xs">
                   <div>
                     <Label className="text-[11px] text-zinc-600 block mb-1">AMC Duration & SLA Level</Label>
-                    <select
+                    <Select
                       value={amcDuration}
                       onChange={(e) => setAmcDuration(e.target.value)}
                       className="h-7 w-full px-2 text-[11px] border border-zinc-200 rounded bg-white text-zinc-800"
@@ -1019,7 +1029,7 @@ export function CreateQuotationPage() {
                       <option value="2-Year Comprehensive AMC (Post-Warranty)">2-Year Comprehensive AMC (Post-Warranty)</option>
                       <option value="3-Year Comprehensive AMC (Post-Warranty)">3-Year Comprehensive AMC (Post-Warranty)</option>
                       <option value="Non-Comprehensive Labor-Only AMC">Non-Comprehensive Labor-Only AMC</option>
-                    </select>
+                    </Select>
                   </div>
                   <div>
                     <Label className="text-[11px] text-zinc-600 block mb-1">AMC Contract Value ({sym})</Label>
@@ -1256,7 +1266,7 @@ export function CreateQuotationPage() {
             <div className="flex items-center gap-2 p-2.5 rounded bg-emerald-50/70 border border-emerald-200 text-xs text-emerald-800">
               <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
               <span>
-                Pricing complies with CPQ Floor MSP policy. This quotation will be <strong>Auto-Approved</strong> immediately upon creation.
+                Pricing complies with CPQ Floor MSP policy. This quotation will be <strong>Auto-Approved and Auto-Converted to a Sales Order</strong> immediately upon creation.
               </span>
             </div>
           )}

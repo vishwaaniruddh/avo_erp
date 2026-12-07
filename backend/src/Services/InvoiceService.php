@@ -421,8 +421,11 @@ class InvoiceService
         }
 
         if (!empty($search)) {
-            $where .= ' AND (invoice_number LIKE :search OR customer_name LIKE :search OR last_payment_reference LIKE :search)';
-            $params[':search'] = "%{$search}%";
+            $term = "%{$search}%";
+            $where .= ' AND (invoice_number LIKE :search_inv OR customer_name LIKE :search_cust OR last_payment_reference LIKE :search_ref)';
+            $params[':search_inv'] = $term;
+            $params[':search_cust'] = $term;
+            $params[':search_ref'] = $term;
         }
 
         $result = Invoice::paginate($page, $limit, $where, $params, 'id DESC');

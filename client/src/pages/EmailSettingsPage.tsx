@@ -27,6 +27,7 @@ import { Dialog, DialogHeader, DialogTitle, DialogDescription, DialogFooter } fr
 import { isValidEmail, getEmailError } from '@/lib/validation'
 import type { EmailSetting } from '@/types'
 
+import { Select } from '@/components/ui/searchable-select'
 export function EmailSettingsPage() {
   const queryClient = useQueryClient()
   const [search, setSearch] = useState('')
@@ -523,7 +524,7 @@ export function EmailSettingsPage() {
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <Label className="text-[11px] font-medium text-zinc-700">Encryption *</Label>
-                <select
+                <Select
                   value={smtpEncryption}
                   onChange={(e) => setSmtpEncryption(e.target.value as any)}
                   className="w-full h-8 px-2 text-xs mt-1 bg-zinc-50/50 border border-zinc-200 rounded-md text-zinc-800"
@@ -531,7 +532,7 @@ export function EmailSettingsPage() {
                   <option value="tls">TLS (STARTTLS - Port 587)</option>
                   <option value="ssl">SSL (SMTPS - Port 465)</option>
                   <option value="none">None (Plaintext - Port 25)</option>
-                </select>
+                </Select>
               </div>
               <div>
                 <Label className="text-[11px] font-medium text-zinc-700">Status</Label>

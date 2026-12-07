@@ -145,7 +145,10 @@ class SalesController extends BaseController
             $user = $request->getUser() ?? [];
             $data = $request->getBody() ?? [];
             $quote = $this->salesService->createQuote($data, $user);
-            $this->created($quote, 'Quotation generated and evaluated against Floor MSP');
+            $msg = !empty($quote['converted_order_number'])
+                ? "Quotation auto-approved and converted to Sales Order {$quote['converted_order_number']}"
+                : 'Quotation generated and escalated for L3 VP authorization';
+            $this->created($quote, $msg);
         } catch (Exception $e) {
             $this->badRequest($e->getMessage());
         }
@@ -158,7 +161,10 @@ class SalesController extends BaseController
             $user = $request->getUser() ?? [];
             $data = $request->getBody() ?? [];
             $quote = $this->salesService->updateQuote((int)$id, $data, $user);
-            $this->ok($quote, 'Quotation updated and re-evaluated against Floor MSP');
+            $msg = !empty($quote['auto_converted_to_so']) && !empty($quote['converted_order_number'])
+                ? "Quotation updated, auto-approved, and converted to Sales Order {$quote['converted_order_number']}"
+                : 'Quotation updated and re-evaluated against Floor MSP';
+            $this->ok($quote, $msg);
         } catch (\RuntimeException $e) {
             if ($e->getCode() === 403) {
                 $this->forbidden($e->getMessage());
@@ -186,7 +192,12 @@ class SalesController extends BaseController
             $approved = (bool)($data['approved'] ?? true);
             $remarks = $data['remarks'] ?? null;
             $quote = $this->salesService->approveQuote((int)$id, $approved, $remarks, $user);
-            $this->ok($quote, $approved ? 'Quotation approved' : 'Quotation rejected');
+            $msg = $approved
+                ? (!empty($quote['converted_order_number'])
+                    ? "Quotation approved and auto-converted to Sales Order {$quote['converted_order_number']}"
+                    : 'Quotation approved')
+                : 'Quotation rejected';
+            $this->ok($quote, $msg);
         } catch (Exception $e) {
             $this->badRequest($e->getMessage());
         }

@@ -6,6 +6,7 @@ import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
 import type { Order } from '@/types'
 
+import { Select } from '@/components/ui/searchable-select'
 interface M4PlaceHoldDialogProps {
   mode: 'place' | 'release' | null
   order: Order | null
@@ -69,7 +70,7 @@ export function M4PlaceHoldDialog({
             <>
               <div className="space-y-1">
                 <Label htmlFor={reasonId}>Hold Reason Category</Label>
-                <select
+                <Select
                   id={reasonId}
                   value={holdReason}
                   onChange={(e) => setHoldReason(e.target.value)}
@@ -78,7 +79,7 @@ export function M4PlaceHoldDialog({
                   <option value="PO_Revision">PO Amendment / Revision Requested</option>
                   <option value="Site_Not_Ready">Customer Site Not Ready</option>
                   <option value="Customer_Request">Buyer Requested Dispatch Deferral</option>
-                </select>
+                </Select>
               </div>
               <div className="space-y-1">
                 <Label htmlFor={notesId}>Hold Justification Notes</Label>

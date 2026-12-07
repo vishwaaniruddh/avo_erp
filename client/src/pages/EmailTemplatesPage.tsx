@@ -25,6 +25,7 @@ import { useClientPagination } from '@/hooks/useClientPagination'
 import { Dialog, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
 import type { EmailTemplate } from '@/types'
 
+import { Select } from '@/components/ui/searchable-select'
 const CATEGORIES = ['commercial', 'operational', 'finance', 'identity', 'general']
 
 export function EmailTemplatesPage() {
@@ -264,7 +265,7 @@ export function EmailTemplatesPage() {
               className="h-8 pl-8 text-xs bg-zinc-50/50 border-zinc-200 focus:bg-white"
             />
           </div>
-          <select
+          <Select
             value={selectedCategory}
             onChange={(e) => setSelectedCategory(e.target.value)}
             className="h-8 px-2.5 text-xs bg-zinc-50/50 border border-zinc-200 rounded-md text-zinc-700 focus:bg-white"
@@ -275,7 +276,7 @@ export function EmailTemplatesPage() {
                 {c.toUpperCase()}
               </option>
             ))}
-          </select>
+          </Select>
         </CardContent>
       </Card>
 
@@ -420,7 +421,7 @@ export function EmailTemplatesPage() {
               </div>
               <div>
                 <Label className="text-[11px] font-medium text-zinc-700">Category *</Label>
-                <select
+                <Select
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
                   className="w-full h-8 px-2 text-xs mt-1 bg-zinc-50/50 border border-zinc-200 rounded-md text-zinc-800"
@@ -430,7 +431,7 @@ export function EmailTemplatesPage() {
                       {cat.toUpperCase()}
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
             </div>
 

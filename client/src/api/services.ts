@@ -27,6 +27,25 @@ import type {
   InventoryReconciliationRow,
   ProductAuditTimeline,
   ProductCategory,
+  ProductPriceHistoryEntry,
+  Ss8CockpitResponse,
+  Ss8DispatchLog,
+  Ss8MetricItem,
+  Ss8ReportRunResult,
+  Ss8ReportSavedView,
+  Ss8WhatsAppBriefing,
+  ApiAccessLogEntry,
+  AuditChainVerificationResult,
+  DownloadAuditLogEntry,
+  TelemetryOverviewStats,
+  UiTelemetryEventEntry,
+  ApprovalChain,
+  ApprovalRequestItem,
+  CustomerSite,
+  HrLeaveEntry,
+  SiteAsset,
+  SiteEngineerMapping,
+  TempSiteRecord,
   EmailTemplate,
   Invoice,
   Order,
@@ -251,7 +270,7 @@ export const productApi = {
     const res = (await api.post('/products', data)) as unknown as ApiResponse<Product>
     return res.data!
   },
-  update: async (id: number, data: Partial<Product>) => {
+  update: async (id: number, data: Partial<Product> & { price_change_reason?: string }) => {
     const res = (await api.put(`/products/${id}`, data)) as unknown as ApiResponse<Product>
     return res.data!
   },
@@ -265,6 +284,9 @@ export const productApi = {
       reference_id?: string
       source_location?: string
       destination_location?: string
+      new_cost_price?: number
+      new_selling_price?: number
+      price_mode?: 'latest_batch' | 'weighted_avg' | 'lot_only'
     }
   ) => {
     const res = (await api.patch(`/products/${id}/stock`, {
@@ -276,6 +298,10 @@ export const productApi = {
   },
   getAuditTimeline: async (id: number) => {
     const res = (await api.get(`/products/${id}/audit`)) as unknown as ApiResponse<ProductAuditTimeline>
+    return res.data!
+  },
+  getPriceHistory: async (id: number) => {
+    const res = (await api.get(`/products/${id}/price-history`)) as unknown as ApiResponse<ProductPriceHistoryEntry[]>
     return res.data!
   },
   delete: async (id: number) => {
@@ -1171,6 +1197,292 @@ export const salesOrderM4Api = {
     const res = (await api.get('/sales/orders/opex-allocations', { params })) as unknown as ApiResponse<
       PaginatedResult<SoAssetAllocation>
     >
+    return res.data!
+  },
+}
+
+export const ss8Api = {
+  getMetrics: async (params?: { branch?: string }) => {
+    const res = (await api.get('/ss8/metrics', { params })) as unknown as ApiResponse<{
+      metrics: Ss8MetricItem[]
+      by_code: Record<string, Ss8MetricItem>
+    }>
+    return res.data!
+  },
+  upsertMetric: async (data: Partial<Ss8MetricItem>) => {
+    const res = (await api.post('/ss8/metrics', data)) as unknown as ApiResponse<Ss8MetricItem>
+    return res.data!
+  },
+  getCockpit: async (roleType: 'owner' | 'coo' | string, params?: { branch?: string }) => {
+    const res = (await api.get(`/ss8/cockpits/${roleType}`, { params })) as unknown as ApiResponse<Ss8CockpitResponse>
+    return res.data!
+  },
+  saveLayoutPanel: async (
+    layoutId: string | null,
+    data: {
+      panel_title: string
+      widget_type: string
+      bound_metric_code: string
+      role_type?: string
+      panel_code?: string
+      grid_position?: { col: number; row: number; span: number }
+      config?: Record<string, any>
+      refresh_interval_sec?: number
+      is_active?: boolean
+    }
+  ) => {
+    const res = layoutId
+      ? ((await api.put(`/ss8/layouts/${layoutId}`, data)) as unknown as ApiResponse<any>)
+      : ((await api.post('/ss8/layouts', data)) as unknown as ApiResponse<any>)
+    return res.data!
+  },
+  listReportViews: async (params?: { base_query_id?: string }) => {
+    const res = (await api.get('/ss8/reports/views', { params })) as unknown as ApiResponse<{
+      views: Ss8ReportSavedView[]
+      base_queries: { id: string; label: string; subtitle: string; count: number }[]
+      filter_options: { states: string[]; warehouses: { id: number; code: string; name: string }[] }
+    }>
+    return res.data!
+  },
+  saveReportView: async (data: {
+    view_id?: string
+    view_name: string
+    description?: string
+    report_code: string
+    base_query_id: string
+    filter_criteria: Record<string, any>
+    grouping_columns?: string[]
+    export_schedule_cron?: string
+    notification_channel?: string
+    recipients?: string[]
+  }) => {
+    const res = (await api.post('/ss8/reports/views', data)) as unknown as ApiResponse<Ss8ReportSavedView>
+    return res.data!
+  },
+  deleteReportView: async (viewId: string) => {
+    const res = (await api.delete(`/ss8/reports/views/${viewId}`)) as unknown as ApiResponse<any>
+    return res.data!
+  },
+  runReport: async (params: {
+    view_id?: string
+    code?: string
+    base_query_id?: string
+    mode?: string
+    search?: string
+    branch?: string
+    date_from?: string
+    date_to?: string
+    page?: number
+    limit?: number
+    export?: 'csv'
+  }) => {
+    const res = (await api.get('/ss8/reports/run', { params })) as unknown as ApiResponse<Ss8ReportRunResult>
+    return res.data!
+  },
+  dispatchReport: async (data: { view_id?: string; report_code?: string; channel?: string; recipients?: string }) => {
+    const res = (await api.post('/ss8/reports/dispatch', data)) as unknown as ApiResponse<any>
+    return res.data!
+  },
+  getDispatchLogs: async (limit = 20) => {
+    const res = (await api.get('/ss8/dispatch-logs', { params: { limit } })) as unknown as ApiResponse<{
+      logs: Ss8DispatchLog[]
+    }>
+    return res.data?.logs || []
+  },
+  getWhatsAppBriefing: async (params?: { branch?: string }) => {
+    const res = (await api.get('/ss8/whatsapp-briefing', { params })) as unknown as ApiResponse<Ss8WhatsAppBriefing>
+    return res.data!
+  },
+  sendWhatsAppBriefing: async (data?: { branch?: string; recipients?: string }) => {
+    const res = (await api.post('/ss8/whatsapp-briefing/send', data || {})) as unknown as ApiResponse<any>
+    return res.data!
+  },
+}
+
+export const telemetryApi = {
+  getOverview: async () => {
+    const res = (await api.get('/telemetry/overview')) as unknown as ApiResponse<TelemetryOverviewStats>
+    return res.data!
+  },
+  verifyAuditChain: async () => {
+    const res = (await api.get('/audit-logs/verify')) as unknown as ApiResponse<AuditChainVerificationResult>
+    return res.data!
+  },
+  getApiLogs: async (params?: { page?: number; limit?: number; method?: string; status_band?: string; search?: string }) => {
+    const res = (await api.get('/telemetry/api-logs', { params })) as unknown as ApiResponse<PaginatedResult<ApiAccessLogEntry>>
+    return res.data!
+  },
+  getUiEvents: async (params?: { page?: number; limit?: number; event_type?: string; search?: string }) => {
+    const res = (await api.get('/telemetry/ui-events', { params })) as unknown as ApiResponse<PaginatedResult<UiTelemetryEventEntry>>
+    return res.data!
+  },
+  getDownloadLogs: async (params?: { page?: number; limit?: number; download_type?: string; search?: string }) => {
+    const res = (await api.get('/telemetry/downloads', { params })) as unknown as ApiResponse<PaginatedResult<DownloadAuditLogEntry>>
+    return res.data!
+  },
+  recordDownload: async (data: {
+    source_screen: string
+    download_type: string
+    reference_code?: string
+    filename: string
+    file_format: string
+    row_or_byte_count: number
+    filters?: Record<string, any>
+  }) => {
+    const res = (await api.post('/telemetry/downloads', data)) as unknown as ApiResponse<{ id: number }>
+    return res.data
+  },
+}
+
+export const siteAssetApi = {
+  getFormMetadata: async () => {
+    const res = (await api.get('/sites/form-metadata')) as unknown as ApiResponse<{
+      asset_categories: { id: number; name: string }[]
+      asset_specs: { id: number; category_id: number; name: string; company_name?: string; price?: number }[]
+      branches: { id: number; name: string; phone?: string }[]
+      states: { id: number; name: string; branch_id?: number }[]
+      customers: { id: number; name: string; company?: string; email?: string; phone?: string; tax_number?: string; address?: string; pincode?: string }[]
+      salespersons: { id: number; name: string; role_type?: string }[]
+    }>
+    return res.data!
+  },
+  lookupAtm: async (code: string) => {
+    const res = (await api.get('/sites/lookup-atm', { params: { code } })) as unknown as ApiResponse<{
+      found: boolean
+      source: string | null
+      site: Record<string, any> | null
+    }>
+    return res.data!
+  },
+  listSites: async (params?: { page?: number; limit?: number; search?: string; coverage_type?: string }) => {
+    const res = (await api.get('/sites', { params })) as unknown as ApiResponse<PaginatedResult<CustomerSite>>
+    return res.data!
+  },
+  getSite: async (id: number) => {
+    const res = (await api.get(`/sites/${id}`)) as unknown as ApiResponse<{
+      site: CustomerSite
+      in_warranty_assets: SiteAsset[]
+      out_warranty_assets: SiteAsset[]
+      engineer_mappings: SiteEngineerMapping[]
+    }>
+    return res.data!
+  },
+  createSite: async (data: Partial<CustomerSite>) => {
+    const res = (await api.post('/sites', data)) as unknown as ApiResponse<any>
+    return res.data!
+  },
+  toggleSiteActive: async (id: number) => {
+    const res = (await api.post(`/sites/${id}/toggle-active`)) as unknown as ApiResponse<any>
+    return res.data!
+  },
+  addAsset: async (siteId: number, data: Partial<SiteAsset>) => {
+    const res = (await api.post(`/sites/${siteId}/assets`, data)) as unknown as ApiResponse<SiteAsset>
+    return res.data!
+  },
+  assignEngineer: async (siteId: number, data: { engineer_user_id: number; role_tag?: string; distance_km?: number }) => {
+    const res = (await api.post(`/sites/${siteId}/engineers`, data)) as unknown as ApiResponse<SiteEngineerMapping[]>
+    return res.data!
+  },
+  bulkImport: async (rows: Record<string, any>[], filename: string, atomic_rollback = true) => {
+    const res = (await api.post('/sites/bulk-import', { rows, filename, atomic_rollback })) as unknown as ApiResponse<{
+      batch_id: number
+      status: string
+      total_rows: number
+      inserted_rows: number
+      failed_rows: number
+      errors: { row: number; error: string }[]
+    }>
+    return res.data!
+  },
+  listTempSites: async (params?: { page?: number; limit?: number; status?: string; bucket?: string; search?: string }) => {
+    const res = (await api.get('/temp-sites', { params })) as unknown as ApiResponse<
+      PaginatedResult<TempSiteRecord> & {
+        analytics: {
+          total_count: number
+          open_count: number
+          converted_count: number
+          conversion_yield_pct: number
+          bucket_8_15: number
+          bucket_16_plus: number
+          total_cost_to_serve: number
+          total_dues_collected: number
+        }
+      }
+    >
+    return res.data!
+  },
+  createTempSite: async (data: Partial<TempSiteRecord>) => {
+    const res = (await api.post('/temp-sites', data)) as unknown as ApiResponse<TempSiteRecord>
+    return res.data!
+  },
+  convertTempSite: async (id: number, data: { customer_id: number; site_code?: string; coverage_type?: string; po_number?: string }) => {
+    const res = (await api.post(`/temp-sites/${id}/convert`, data)) as unknown as ApiResponse<any>
+    return res.data!
+  },
+  closeTempSite: async (id: number, data: { closure_reason_code: string; dues_collected_inr?: number; closure_notes?: string }) => {
+    const res = (await api.post(`/temp-sites/${id}/close`, data)) as unknown as ApiResponse<any>
+    return res.data!
+  },
+}
+
+export const approvalApi = {
+  listInbox: async (params?: { page?: number; limit?: number; chain_code?: string; status?: string; sort_by?: string; search?: string }) => {
+    const res = (await api.get('/approvals', { params })) as unknown as ApiResponse<
+      PaginatedResult<ApprovalRequestItem> & {
+        stats: {
+          open_count: number
+          breach_7d_count: number
+          escalated_count: number
+          approved_count: number
+          active_hr_leaves_today: number
+        }
+      }
+    >
+    return res.data!
+  },
+  showRequest: async (requestId: string) => {
+    const res = (await api.get(`/approvals/${requestId}`)) as unknown as ApiResponse<ApprovalRequestItem>
+    return res.data!
+  },
+  submitRequest: async (data: {
+    chain_code: string
+    entity_type?: string
+    entity_id?: string
+    entity_ref?: string
+    subject: string
+    monetary_value_inr?: number
+    remarks?: string
+    diff_payload?: { old?: Record<string, any>; new?: Record<string, any> }
+  }) => {
+    const res = (await api.post('/approvals', data)) as unknown as ApiResponse<ApprovalRequestItem>
+    return res.data!
+  },
+  decideRequest: async (requestId: string, decision: 'APPROVE' | 'REJECT', remarks?: string) => {
+    const res = (await api.post(`/approvals/${requestId}/decide`, { decision, remarks })) as unknown as ApiResponse<ApprovalRequestItem>
+    return res.data!
+  },
+  escalateTimeouts: async () => {
+    const res = (await api.post('/approvals/escalate-timeouts')) as unknown as ApiResponse<{
+      escalated_count: number
+      red_breach_7d_flagged: number
+      evaluated_at: string
+    }>
+    return res.data!
+  },
+  listChains: async () => {
+    const res = (await api.get('/approvals/chains')) as unknown as ApiResponse<{ chains: ApprovalChain[] }>
+    return res.data?.chains || []
+  },
+  updateChain: async (chainCode: string, data: { escalation_sla_hours: number; hard_breach_days: number; is_active: boolean }) => {
+    const res = (await api.put(`/approvals/chains/${chainCode}`, data)) as unknown as ApiResponse<ApprovalChain>
+    return res.data!
+  },
+  listLeaves: async () => {
+    const res = (await api.get('/approvals/leaves')) as unknown as ApiResponse<{ leaves: HrLeaveEntry[] }>
+    return res.data?.leaves || []
+  },
+  saveLeave: async (data: { user_id: number; delegate_user_id?: number; leave_from: string; leave_to: string; leave_type: string }) => {
+    const res = (await api.post('/approvals/leaves', data)) as unknown as ApiResponse<HrLeaveEntry>
     return res.data!
   },
 }

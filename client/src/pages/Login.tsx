@@ -56,18 +56,7 @@ export function Login() {
     try {
       const data = await authApi.login(values)
       setAuth(data.user, data.token)
-      if (
-        data.user.role === 'admin' ||
-        data.user.role_type === 'Admin' ||
-        data.user.role_type === 'Executive' ||
-        data.user.level === 'L3'
-      ) {
-        navigate('/users')
-      } else if (['Sales', 'Finance', 'Project'].includes(data.user.role_type)) {
-        navigate('/sales/leads')
-      } else {
-        navigate('/dashboard')
-      }
+      navigate('/dashboard', { replace: true })
     } catch (err: any) {
       setServerError(err.message || 'Authentication failed. Please check credentials.')
     } finally {

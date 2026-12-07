@@ -38,6 +38,7 @@ import {
   PanelLeftOpen,
   Settings,
   ShoppingCart,
+  FileSpreadsheet,
   FileText,
   Tags,
   X,
@@ -75,6 +76,9 @@ export function Sidebar({
   const hasInventory = canAccessInventory()
 
   const isDashboardPath = location.pathname === '/dashboard'
+  const isReportsPath = location.pathname.startsWith('/reports')
+  const isApprovalsPath = location.pathname.startsWith('/approvals')
+  const isSitesPath = location.pathname.startsWith('/sites') || location.pathname.startsWith('/temp-sites')
   const isUsersPath = ['/users', '/roles', '/permissions', '/access-scope'].some((p) =>
     location.pathname.startsWith(p)
   )
@@ -90,6 +94,7 @@ export function Sidebar({
     ].some((p) => location.pathname.startsWith(p)) || location.pathname === '/masters'
   const isMastersPath = location.pathname.startsWith('/masters')
   const isSiteSettingsPath = location.pathname.startsWith('/site-settings')
+  const isAuditLogsPath = location.pathname.startsWith('/audit-logs')
   const isSalesPath = ['/sales', '/orders', '/invoices'].some((p) =>
     location.pathname.startsWith(p)
   )
@@ -315,6 +320,70 @@ export function Sidebar({
               <span className={`truncate ${isCollapsed ? 'md:hidden' : ''}`}>
                 {user?.role_type === 'Service Desk' ? 'Helpdesk & Service Desk' : 'Enterprise Overview'}
               </span>
+            </Link>
+            <Link
+              to="/dashboard?tab=owner"
+              onClick={handleNavigateLink}
+              title="Owner & COO Cockpits"
+              aria-label="Owner & COO Cockpits"
+              className={`flex items-center px-2.5 py-2 rounded-md text-xs transition-all ${
+                isCollapsed ? 'md:justify-center md:px-0' : ''
+              } ${
+                isDashboardPath && location.search.includes('tab=owner')
+                  ? 'bg-zinc-900 text-white font-medium border border-zinc-800 shadow-2xs'
+                  : 'text-zinc-400 hover:bg-zinc-900/60 hover:text-zinc-200'
+              }`}
+            >
+              <Crown className={`w-4 h-4 shrink-0 ${isCollapsed ? 'md:mr-0 mr-2' : 'mr-2'} text-amber-400`} />
+              <span className={`truncate ${isCollapsed ? 'md:hidden' : ''}`}>Owner &amp; COO Cockpits</span>
+            </Link>
+            <Link
+              to="/reports"
+              onClick={handleNavigateLink}
+              title="35 Reports & Briefings"
+              aria-label="35 Reports & Briefings"
+              className={`flex items-center px-2.5 py-2 rounded-md text-xs transition-all ${
+                isCollapsed ? 'md:justify-center md:px-0' : ''
+              } ${
+                isReportsPath
+                  ? 'bg-zinc-900 text-white font-medium border border-zinc-800 shadow-2xs'
+                  : 'text-zinc-400 hover:bg-zinc-900/60 hover:text-zinc-200'
+              }`}
+            >
+              <FileSpreadsheet className={`w-4 h-4 shrink-0 ${isCollapsed ? 'md:mr-0 mr-2' : 'mr-2'} ${isReportsPath ? 'text-white' : 'text-blue-400'}`} />
+              <span className={`truncate ${isCollapsed ? 'md:hidden' : ''}`}>35 Reports &amp; Briefings</span>
+            </Link>
+            <Link
+              to="/approvals"
+              onClick={handleNavigateLink}
+              title="SS3 Approvals Inbox"
+              aria-label="SS3 Approvals Inbox"
+              className={`flex items-center px-2.5 py-2 rounded-md text-xs transition-all ${
+                isCollapsed ? 'md:justify-center md:px-0' : ''
+              } ${
+                isApprovalsPath
+                  ? 'bg-zinc-900 text-white font-medium border border-zinc-800 shadow-2xs'
+                  : 'text-zinc-400 hover:bg-zinc-900/60 hover:text-zinc-200'
+              }`}
+            >
+              <ShieldCheck className={`w-4 h-4 shrink-0 ${isCollapsed ? 'md:mr-0 mr-2' : 'mr-2'} ${isApprovalsPath ? 'text-white' : 'text-emerald-400'}`} />
+              <span className={`truncate ${isCollapsed ? 'md:hidden' : ''}`}>SS3 Approvals Inbox</span>
+            </Link>
+            <Link
+              to="/sites"
+              onClick={handleNavigateLink}
+              title="Sites, Assets & Temp Sites"
+              aria-label="Sites, Assets & Temp Sites"
+              className={`flex items-center px-2.5 py-2 rounded-md text-xs transition-all ${
+                isCollapsed ? 'md:justify-center md:px-0' : ''
+              } ${
+                isSitesPath
+                  ? 'bg-zinc-900 text-white font-medium border border-zinc-800 shadow-2xs'
+                  : 'text-zinc-400 hover:bg-zinc-900/60 hover:text-zinc-200'
+              }`}
+            >
+              <Building className={`w-4 h-4 shrink-0 ${isCollapsed ? 'md:mr-0 mr-2' : 'mr-2'} ${isSitesPath ? 'text-white' : 'text-sky-400'}`} />
+              <span className={`truncate ${isCollapsed ? 'md:hidden' : ''}`}>Sites &amp; Temp Sites</span>
             </Link>
           </div>
 
@@ -543,6 +612,26 @@ export function Sidebar({
                     className={`w-4 h-4 shrink-0 ${isCollapsed ? 'md:mr-0 mr-2' : 'mr-2'} ${isSiteSettingsPath ? 'text-white' : 'text-zinc-400'}`}
                   />
                   <span className={`truncate ${isCollapsed ? 'md:hidden' : ''}`}>Site Settings</span>
+                </Link>
+
+                {/* - Audit & Telemetry */}
+                <Link
+                  to="/audit-logs"
+                  onClick={handleNavigateLink}
+                  title="Audit & Activity Monitor"
+                  aria-label="Audit & Activity Monitor"
+                  className={`flex items-center px-2.5 py-2 rounded-md text-xs transition-all ${
+                    isCollapsed ? 'md:justify-center md:px-0' : ''
+                  } ${
+                    isAuditLogsPath
+                      ? 'bg-zinc-900 text-white font-medium border border-zinc-800 shadow-2xs'
+                      : 'text-zinc-400 hover:bg-zinc-900/60 hover:text-zinc-200'
+                  }`}
+                >
+                  <History
+                    className={`w-4 h-4 shrink-0 ${isCollapsed ? 'md:mr-0 mr-2' : 'mr-2'} ${isAuditLogsPath ? 'text-emerald-400' : 'text-emerald-500'}`}
+                  />
+                  <span className={`truncate ${isCollapsed ? 'md:hidden' : ''}`}>Audit &amp; Telemetry</span>
                 </Link>
               </div>
             </div>

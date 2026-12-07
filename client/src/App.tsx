@@ -11,6 +11,7 @@ import { EmailSettingsPage } from '@/pages/EmailSettingsPage'
 import { EmailTemplatesPage } from '@/pages/EmailTemplatesPage'
 import { MastersPage } from '@/pages/MastersPage'
 import { SiteSettingsPage } from '@/pages/SiteSettingsPage'
+import { AuditLogsPage } from '@/pages/AuditLogsPage'
 import { SalesPage } from '@/pages/SalesPage'
 import { CreateQuotationPage } from '@/pages/CreateQuotationPage'
 import { ViewQuotationPage } from '@/pages/ViewQuotationPage'
@@ -18,6 +19,9 @@ import { Orders } from '@/pages/Orders'
 import { OrderCreate } from '@/pages/OrderCreate'
 import { Invoices } from '@/pages/Invoices'
 import { Dashboard } from '@/pages/Dashboard'
+import { ReportsEnginePage } from '@/pages/ReportsEnginePage'
+import { SitesAssetsPage } from '@/pages/SitesAssetsPage'
+import { ApprovalsPage } from '@/pages/ApprovalsPage'
 import { AccessDeniedPage } from '@/pages/AccessDeniedPage'
 import { InventoryBinsFatPage } from '@/pages/inventory/InventoryBinsFatPage'
 import { InventoryDispatchPage } from '@/pages/inventory/InventoryDispatchPage'
@@ -107,12 +111,10 @@ function RequireInvoices({ children }: { children: React.ReactNode }) {
   return <>{children}</>
 }
 
-// Intelligent Landing Redirect based on User Archetype
+// Landing Redirect to Enterprise Overview Dashboard
 function AppIndexRedirect() {
-  const { user, canAccessSuperadmin, canAccessSales } = useAuthStore()
+  const { user } = useAuthStore()
   if (!user) return <Navigate to="/login" replace />
-  if (canAccessSuperadmin()) return <Navigate to="/users" replace />
-  if (canAccessSales()) return <Navigate to="/sales/leads" replace />
   return <Navigate to="/dashboard" replace />
 }
 
@@ -136,6 +138,10 @@ export default function App() {
 
             {/* Workspace & Analytics */}
             <Route path="dashboard" element={<Dashboard />} />
+            <Route path="reports" element={<ReportsEnginePage />} />
+            <Route path="approvals" element={<ApprovalsPage />} />
+            <Route path="sites" element={<SitesAssetsPage />} />
+            <Route path="temp-sites" element={<SitesAssetsPage />} />
 
             {/* Superadmin - Users & Access */}
             <Route
@@ -206,6 +212,14 @@ export default function App() {
               element={
                 <RequireSuperadmin>
                   <SiteSettingsPage />
+                </RequireSuperadmin>
+              }
+            />
+            <Route
+              path="audit-logs"
+              element={
+                <RequireSuperadmin>
+                  <AuditLogsPage />
                 </RequireSuperadmin>
               }
             />

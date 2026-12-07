@@ -16,6 +16,8 @@ import {
   ArrowRight,
   X,
   Download,
+  Edit2,
+  TrendingUp,
 } from 'lucide-react'
 import { inventoryApi, productApi } from '@/api/services'
 import { useAuthStore } from '@/store/authStore'
@@ -29,8 +31,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { PaginationControls } from '@/components/ui/pagination'
 import { Dialog, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
 import { formatCurrency, formatDate } from '@/lib/utils'
-import type { PaginatedResult, Product, ProductCategory } from '@/types'
+import type { PaginatedResult, Product, ProductCategory, StockPriceMode } from '@/types'
 
+import { Select } from '@/components/ui/searchable-select'
 const productSchema = z.object({
   sku: z.string().min(2, 'SKU must be at least 2 chars').toUpperCase(),
   name: z.string().min(2, 'Name is required'),
@@ -161,6 +164,23 @@ export function Products() {
   const [stockWarehouseId, setStockWarehouseId] = useState<string>('')
   const [stockMovementType, setStockMovementType] = useState<string>('MANUAL_ADJUSTMENT')
   const [stockReferenceId, setStockReferenceId] = useState<string>('')
+  const [stockNewCostPrice, setStockNewCostPrice] = useState<string>('')
+  const [stockNewSellingPrice, setStockNewSellingPrice] = useState<string>('')
+  const [stockPriceMode, setStockPriceMode] = useState<StockPriceMode>('latest_batch')
+
+  // Edit Product & Smart Pricing History Modal State
+  const [editModalProduct, setEditModalProduct] = useState<Product | null>(null)
+  const [editSku, setEditSku] = useState('')
+  const [editName, setEditName] = useState('')
+  const [editCategory, setEditCategory] = useState('')
+  const [editDescription, setEditDescription] = useState('')
+  const [editCostPrice, setEditCostPrice] = useState('')
+  const [editSellingPrice, setEditSellingPrice] = useState('')
+  const [editTaxRate, setEditTaxRate] = useState('18')
+  const [editReorderLevel, setEditReorderLevel] = useState('0')
+  const [editUnit, setEditUnit] = useState('pcs')
+  const [editPriceReason, setEditPriceReason] = useState('')
+
   const [auditModalProduct, setAuditModalProduct] = useState<Product | null>(null)
 
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null)
@@ -196,6 +216,12 @@ export function Products() {
     enabled: !!auditModalProduct?.id,
   })
 
+  const { data: priceHistory = [], isLoading: loadingPriceHistory } = useQuery({
+    queryKey: ['product-price-history', editModalProduct?.id],
+    queryFn: () => productApi.getPriceHistory(editModalProduct!.id),
+    enabled: !!editModalProduct?.id,
+  })
+
   // Create Product Mutation
   const createMutation = useMutation({
     mutationFn: productApi.create,
@@ -223,6 +249,9 @@ export function Products() {
       })
       await queryClient.invalidateQueries({ queryKey: ['inventory-categories'] })
       setValue('category', created.name, { shouldValidate: true, shouldDirty: true })
+      if (editModalProduct) {
+        setEditCategory(created.name)
+      }
       setIsAddCategoryOpen(false)
       setNewCategoryName('')
       setNewCategoryCode('')
@@ -249,6 +278,9 @@ export function Products() {
         warehouse_id?: number | null
         movement_type?: string
         reference_id?: string
+        new_cost_price?: number
+        new_selling_price?: number
+        price_mode?: StockPriceMode
       }
     }) => productApi.adjustStock(id, delta, reason, meta),
     onSuccess: () => {
@@ -258,12 +290,30 @@ export function Products() {
       queryClient.invalidateQueries({ queryKey: ['inventory-audit-ledger'] })
       queryClient.invalidateQueries({ queryKey: ['inventory-audit-reconciliation'] })
       queryClient.invalidateQueries({ queryKey: ['product-audit-timeline'] })
+      queryClient.invalidateQueries({ queryKey: ['product-price-history'] })
       setStockModalProduct(null)
-      setFeedback({ type: 'success', message: 'Product stock adjusted and logged into Inventory Audit Engine!' })
+      setFeedback({ type: 'success', message: 'Product stock & smart pricing updated cleanly!' })
       setTimeout(() => setFeedback(null), 4000)
     },
     onError: (err: any) => {
       setFeedback({ type: 'error', message: err?.response?.data?.message || err.message || 'Failed to adjust stock' })
+    },
+  })
+
+  // Edit Product Mutation
+  const updateProductMutation = useMutation({
+    mutationFn: ({ id, data }: { id: number; data: Partial<Product> & { price_change_reason?: string } }) =>
+      productApi.update(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['products'] })
+      queryClient.invalidateQueries({ queryKey: ['dashboard-metrics'] })
+      queryClient.invalidateQueries({ queryKey: ['product-price-history'] })
+      setEditModalProduct(null)
+      setFeedback({ type: 'success', message: 'Product details & pricing updated successfully!' })
+      setTimeout(() => setFeedback(null), 4000)
+    },
+    onError: (err: any) => {
+      setFeedback({ type: 'error', message: err?.response?.data?.message || err.message || 'Failed to update product' })
     },
   })
 
@@ -301,20 +351,67 @@ export function Products() {
     createMutation.mutate(values)
   }
 
+  const openEditModal = (product: Product) => {
+    setEditModalProduct(product)
+    setEditSku(product.sku || '')
+    setEditName(product.name || '')
+    setEditCategory(product.category || '')
+    setEditDescription(product.description || '')
+    setEditCostPrice(String(product.cost_price ?? 0))
+    setEditSellingPrice(String(product.selling_price ?? 0))
+    setEditTaxRate(String(product.tax_rate ?? 18))
+    setEditReorderLevel(String(product.reorder_level ?? 0))
+    setEditUnit(product.unit || 'pcs')
+    setEditPriceReason('')
+  }
+
+  const handleEditSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!editModalProduct) return
+    if (!editName.trim() || !editCategory.trim()) {
+      setFeedback({ type: 'error', message: 'Product Name and Category are required.' })
+      return
+    }
+    updateProductMutation.mutate({
+      id: editModalProduct.id,
+      data: {
+        sku: editSku.trim().toUpperCase(),
+        name: editName.trim(),
+        category: editCategory.trim(),
+        description: editDescription.trim() || undefined,
+        cost_price: Math.max(0, Number(editCostPrice || 0)),
+        selling_price: Math.max(0, Number(editSellingPrice || 0)),
+        tax_rate: Math.min(100, Math.max(0, Number(editTaxRate || 0))),
+        reorder_level: Math.max(0, parseInt(editReorderLevel || '0', 10) || 0),
+        unit: editUnit.trim() || 'pcs',
+        price_change_reason: editPriceReason.trim() || undefined,
+      },
+    })
+  }
+
   const handleStockAdjustment = () => {
     if (!stockModalProduct) return
     if (!stockReason.trim()) {
       setFeedback({ type: 'error', message: 'Audit Adjustment Reason is mandatory for inventory traceability.' })
       return
     }
+    const numericDelta = Number(stockDelta)
+    const parsedNewCost =
+      numericDelta > 0 && stockNewCostPrice.trim() !== '' ? Number(stockNewCostPrice) : undefined
+    const parsedNewSelling =
+      numericDelta > 0 && stockNewSellingPrice.trim() !== '' ? Number(stockNewSellingPrice) : undefined
+
     stockMutation.mutate({
       id: stockModalProduct.id,
-      delta: Number(stockDelta),
+      delta: numericDelta,
       reason: stockReason.trim(),
       meta: {
         warehouse_id: stockWarehouseId ? Number(stockWarehouseId) : null,
         movement_type: stockMovementType,
         reference_id: stockReferenceId.trim() || undefined,
+        new_cost_price: parsedNewCost !== undefined && !isNaN(parsedNewCost) ? Math.max(0, parsedNewCost) : undefined,
+        new_selling_price: parsedNewSelling !== undefined && !isNaN(parsedNewSelling) ? Math.max(0, parsedNewSelling) : undefined,
+        price_mode: parsedNewCost !== undefined || parsedNewSelling !== undefined ? stockPriceMode : undefined,
       },
     })
   }
@@ -382,7 +479,7 @@ export function Products() {
               />
             </div>
 
-            <select
+            <Select
               aria-label="Filter by category"
               className="h-9 lg:w-48 shrink-0 rounded-none border-0 border-b border-zinc-300 bg-transparent px-1 text-sm focus:outline-none focus:border-zinc-900 transition-colors"
               value={categoryFilter}
@@ -398,9 +495,9 @@ export function Products() {
                   {typeof cat.product_count === 'number' ? ` (${cat.product_count})` : ''}
                 </option>
               ))}
-            </select>
+            </Select>
 
-            <select
+            <Select
               aria-label="Filter by stock status"
               className="h-9 lg:w-36 shrink-0 rounded-none border-0 border-b border-zinc-300 bg-transparent px-1 text-sm focus:outline-none focus:border-zinc-900 transition-colors"
               value={stockFilter}
@@ -413,9 +510,9 @@ export function Products() {
               <option value="in_stock">In Stock</option>
               <option value="low_stock">Low Stock</option>
               <option value="out_of_stock">Out of Stock</option>
-            </select>
+            </Select>
 
-            <select
+            <Select
               aria-label="Filter by unit"
               className="h-9 lg:w-28 shrink-0 rounded-none border-0 border-b border-zinc-300 bg-transparent px-1 text-sm focus:outline-none focus:border-zinc-900 transition-colors"
               value={unitFilter}
@@ -429,9 +526,9 @@ export function Products() {
               <option value="pcs">pcs</option>
               <option value="service">service</option>
               <option value="license">license</option>
-            </select>
+            </Select>
 
-            <select
+            <Select
               aria-label="Sort products"
               className="h-9 lg:w-36 shrink-0 rounded-none border-0 border-b border-zinc-300 bg-transparent px-1 text-sm focus:outline-none focus:border-zinc-900 transition-colors"
               value={sortOrder}
@@ -447,7 +544,7 @@ export function Products() {
               <option value="stock_asc">Stock (Low → High)</option>
               <option value="price_desc">Price (High → Low)</option>
               <option value="price_asc">Price (Low → High)</option>
-            </select>
+            </Select>
 
             {hasActiveFilters && (
               <Button
@@ -565,6 +662,17 @@ export function Products() {
                         )}
                       </TableCell>
                       <TableCell className="text-right space-x-1 whitespace-nowrap">
+                        {canManageProducts() && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => openEditModal(product)}
+                            title="Edit product details, prices & view price history"
+                          >
+                            <Edit2 className="w-3.5 h-3.5 mr-1" />
+                            Edit
+                          </Button>
+                        )}
                         <Button
                           variant="outline"
                           size="sm"
@@ -584,6 +692,9 @@ export function Products() {
                               setStockWarehouseId('')
                               setStockMovementType('MANUAL_ADJUSTMENT')
                               setStockReferenceId('')
+                              setStockNewCostPrice('')
+                              setStockNewSellingPrice('')
+                              setStockPriceMode('latest_batch')
                             }}
                           >
                             <SlidersHorizontal className="w-3.5 h-3.5 mr-1" />
@@ -629,19 +740,20 @@ export function Products() {
       </Card>
 
       {/* Adjust Stock Modal */}
-      <Dialog open={!!stockModalProduct} onClose={() => setStockModalProduct(null)} maxWidth="max-w-md">
+      <Dialog open={!!stockModalProduct} onClose={() => setStockModalProduct(null)} maxWidth="max-w-lg">
         <DialogHeader>
           <DialogTitle>Adjust Stock: {stockModalProduct?.name}</DialogTitle>
           <DialogDescription>
-            Current Stock: <span className="font-bold text-slate-900">{stockModalProduct?.stock_quantity} {stockModalProduct?.unit}</span>.
-            Every change writes an immutable Inventory Audit Engine movement record.
+            Current Stock: <span className="font-bold text-slate-900">{stockModalProduct?.stock_quantity} {stockModalProduct?.unit}</span>
+            {' · '}Price: <span className="font-semibold text-slate-900">{formatCurrency(stockModalProduct?.selling_price ?? 0)}</span>
+            {' '}(Cost: {formatCurrency(stockModalProduct?.cost_price ?? 0)}).
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3.5 py-3">
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
               <Label className="text-xs">Movement / Reason Category *</Label>
-              <select
+              <Select
                 value={stockMovementType}
                 onChange={(e) => setStockMovementType(e.target.value)}
                 className="w-full h-9 px-1 text-xs border-0 border-b border-zinc-300 rounded-none bg-transparent focus:outline-none focus:border-zinc-900 transition-colors"
@@ -652,11 +764,11 @@ export function Products() {
                 <option value="DAMAGE_WRITE_OFF">Damage / Shrinkage Write-Off (-)</option>
                 <option value="PHYSICAL_AUDIT_COUNT">Cycle Count Reconciliation (+/-)</option>
                 <option value="SALES_RETURN">Customer / RMA Return (+)</option>
-              </select>
+              </Select>
             </div>
             <div className="space-y-1">
               <Label className="text-xs">Warehouse Hub (Bin Sync)</Label>
-              <select
+              <Select
                 value={stockWarehouseId}
                 onChange={(e) => setStockWarehouseId(e.target.value)}
                 className="w-full h-9 px-1 text-xs border-0 border-b border-zinc-300 rounded-none bg-transparent focus:outline-none focus:border-zinc-900 transition-colors"
@@ -667,7 +779,7 @@ export function Products() {
                     {w.name} ({w.code})
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
           </div>
 
@@ -698,6 +810,91 @@ export function Products() {
             </div>
           </div>
 
+          {Number(stockDelta) > 0 && stockModalProduct && (
+            <div className="rounded-lg border border-blue-200 bg-blue-50/50 p-3 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-blue-950 flex items-center gap-1.5">
+                  <TrendingUp className="w-3.5 h-3.5 text-blue-700" />
+                  Smart Batch Pricing (New Inward Rate)
+                </span>
+                <span className="text-[10px] text-blue-700">Leave blank to keep current price</span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div className="space-y-1">
+                  <Label className="text-[11px] text-slate-700">New Batch Cost ({currencySymbol})</Label>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={stockNewCostPrice}
+                    onChange={(e) => setStockNewCostPrice(e.target.value)}
+                    placeholder={`Curr: ${stockModalProduct.cost_price}`}
+                    className="h-8 text-xs"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-[11px] text-slate-700">New Batch Selling ({currencySymbol})</Label>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={stockNewSellingPrice}
+                    onChange={(e) => setStockNewSellingPrice(e.target.value)}
+                    placeholder={`Curr: ${stockModalProduct.selling_price}`}
+                    className="h-8 text-xs"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-[11px] text-slate-700">Price Update Rule</Label>
+                  <Select
+                    value={stockPriceMode}
+                    onChange={(e) => setStockPriceMode(e.target.value as StockPriceMode)}
+                    className="w-full h-8 px-1 text-xs border-0 border-b border-blue-300 rounded-none bg-transparent focus:outline-none focus:border-blue-900"
+                  >
+                    <option value="latest_batch">Latest Batch Rate (New Price)</option>
+                    <option value="weighted_avg">Weighted Average Blend</option>
+                    <option value="lot_only">Log New Batch Only (Keep Base)</option>
+                  </Select>
+                </div>
+              </div>
+
+              {(stockNewCostPrice.trim() !== '' || stockNewSellingPrice.trim() !== '') && (() => {
+                const oldQty = Math.max(0, Number(stockModalProduct.stock_quantity || 0))
+                const inQty = Math.max(0, Number(stockDelta || 0))
+                const totQty = Math.max(1, oldQty + inQty)
+                const oldSell = Number(stockModalProduct.selling_price || 0)
+                const batchSell =
+                  stockNewSellingPrice.trim() !== '' ? Math.max(0, Number(stockNewSellingPrice)) : oldSell
+                const wAvgSell =
+                  oldQty > 0 && oldSell > 0
+                    ? Math.round(((oldQty * oldSell + inQty * batchSell) / totQty) * 100) / 100
+                    : batchSell
+                const appliedSell =
+                  stockPriceMode === 'weighted_avg'
+                    ? wAvgSell
+                    : stockPriceMode === 'lot_only'
+                      ? oldSell
+                      : batchSell
+
+                return (
+                  <div className="text-[11px] bg-white border border-blue-100 rounded px-2.5 py-1.5 text-slate-700 flex flex-wrap items-center justify-between gap-2">
+                    <span>
+                      {oldQty} {stockModalProduct.unit} @ {formatCurrency(oldSell)} +{' '}
+                      <strong>
+                        {inQty} @ {formatCurrency(batchSell)}
+                      </strong>
+                    </span>
+                    <span className="font-mono">
+                      Weighted Avg: <strong>{formatCurrency(wAvgSell)}</strong> · Catalog After:{' '}
+                      <strong className="text-blue-900">{formatCurrency(appliedSell)}</strong>
+                    </span>
+                  </div>
+                )
+              })()}
+            </div>
+          )}
+
           <div className="space-y-1">
             <Label className="text-xs">Mandatory Audit Reason / Justification *</Label>
             <Input
@@ -720,6 +917,219 @@ export function Products() {
             Confirm Audited Adjustment
           </Button>
         </DialogFooter>
+      </Dialog>
+
+      {/* Edit Product & Smart Price History Modal */}
+      <Dialog open={!!editModalProduct} onClose={() => setEditModalProduct(null)} maxWidth="max-w-3xl">
+        <DialogHeader>
+          <DialogTitle>Edit Product &amp; Pricing: {editModalProduct?.sku}</DialogTitle>
+          <DialogDescription>
+            Update product details, Cost/Selling price, GST rate, and review smart batch pricing history.
+          </DialogDescription>
+        </DialogHeader>
+        <form onSubmit={handleEditSubmit} className="space-y-4 py-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <Label className="text-xs">SKU Code *</Label>
+              <Input value={editSku} onChange={(e) => setEditSku(e.target.value.toUpperCase())} required />
+            </div>
+            <div className="space-y-1">
+              <div className="flex items-center justify-between">
+                <Label className="text-xs">Category *</Label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCategoryFormError(null)
+                    setIsAddCategoryOpen(true)
+                  }}
+                  className="text-[11px] text-blue-600 hover:underline font-medium cursor-pointer"
+                >
+                  + Add Category
+                </button>
+              </div>
+              <Select
+                aria-label="Edit Product Category"
+                value={editCategory}
+                onChange={(e) => setEditCategory(e.target.value)}
+                className="w-full h-8 px-1 text-xs rounded-none border-0 border-b border-zinc-300 bg-transparent focus:outline-none focus:border-zinc-900"
+              >
+                <option value="">-- Select Category --</option>
+                {editCategory &&
+                  !productCategories.some((c) => c.name === editCategory) && (
+                    <option value={editCategory}>{editCategory}</option>
+                  )}
+                {productCategories.map((cat) => (
+                  <option key={cat.id} value={cat.name}>
+                    {cat.name}{cat.code ? ` (${cat.code})` : ''}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <Label className="text-xs">Product Name *</Label>
+              <Input value={editName} onChange={(e) => setEditName(e.target.value)} required />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Description / Specs</Label>
+              <Input
+                value={editDescription}
+                onChange={(e) => setEditDescription(e.target.value)}
+                placeholder="Technical description or legacy make"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+            <div className="space-y-1">
+              <Label className="text-xs">Cost Price ({currencySymbol})</Label>
+              <Input
+                type="number"
+                step="0.01"
+                min="0"
+                value={editCostPrice}
+                onChange={(e) => setEditCostPrice(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Selling Price ({currencySymbol})</Label>
+              <Input
+                type="number"
+                step="0.01"
+                min="0"
+                value={editSellingPrice}
+                onChange={(e) => setEditSellingPrice(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Tax Rate (%)</Label>
+              <Input
+                type="number"
+                step="0.1"
+                min="0"
+                max="100"
+                value={editTaxRate}
+                onChange={(e) => setEditTaxRate(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Reorder Level</Label>
+              <Input
+                type="number"
+                min="0"
+                value={editReorderLevel}
+                onChange={(e) => setEditReorderLevel(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Unit</Label>
+              <Input
+                value={editUnit}
+                onChange={(e) => setEditUnit(e.target.value)}
+                placeholder="pcs, Nos"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1">
+            <Label className="text-xs">Price Change Note (Optional — logged in Price History)</Label>
+            <Input
+              value={editPriceReason}
+              onChange={(e) => setEditPriceReason(e.target.value)}
+              placeholder="e.g. Vendor rate revision Q4 or Supplier batch hike"
+            />
+          </div>
+
+          {/* Price & Batch Lot History */}
+          <div className="border-t border-slate-200 pt-3 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-slate-900 flex items-center gap-1.5">
+                <TrendingUp className="w-3.5 h-3.5 text-slate-700" />
+                Price Revision &amp; Batch Valuation Ledger
+              </span>
+              <span className="text-[11px] text-slate-500">
+                Use Adjust Stock (+Qty) to automatically blend or roll prices on new inward batches
+              </span>
+            </div>
+            <div className="border border-slate-200 rounded-md overflow-hidden max-h-48 overflow-y-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="text-[11px]">Date &amp; Source</TableHead>
+                    <TableHead className="text-[11px]">Qty Change</TableHead>
+                    <TableHead className="text-[11px]">Cost Price</TableHead>
+                    <TableHead className="text-[11px]">Selling Price</TableHead>
+                    <TableHead className="text-[11px]">Weighted Avg</TableHead>
+                    <TableHead className="text-[11px]">Reason &amp; By</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {loadingPriceHistory ? (
+                    <TableRow>
+                      <TableCell colSpan={6} className="text-center py-4 text-xs text-slate-400">
+                        Loading price history...
+                      </TableCell>
+                    </TableRow>
+                  ) : priceHistory.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={6} className="text-center py-4 text-xs text-slate-400">
+                        No price revisions logged yet for this product.
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    priceHistory.map((ph) => (
+                      <TableRow key={ph.id}>
+                        <TableCell className="text-[11px] whitespace-nowrap">
+                          <div className="font-medium text-slate-900">{ph.change_source}</div>
+                          <div className="text-[10px] text-slate-500">
+                            {formatDate(ph.created_at)} · {ph.pricing_strategy}
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-[11px] font-mono whitespace-nowrap">
+                          {ph.qty_delta > 0 ? `+${ph.qty_delta}` : ph.qty_delta} ({ph.qty_before} → {ph.qty_after})
+                        </TableCell>
+                        <TableCell className="text-[11px] font-mono whitespace-nowrap">
+                          {formatCurrency(ph.old_cost_price)} →{' '}
+                          <strong className="text-slate-900">{formatCurrency(ph.applied_cost_price)}</strong>
+                        </TableCell>
+                        <TableCell className="text-[11px] font-mono whitespace-nowrap">
+                          {formatCurrency(ph.old_selling_price)} →{' '}
+                          <strong className="text-slate-900">{formatCurrency(ph.applied_selling_price)}</strong>
+                          {ph.applied_selling_price !== ph.new_selling_price && (
+                            <span className="text-[10px] text-blue-700 block">
+                              Batch: {formatCurrency(ph.new_selling_price)}
+                            </span>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-[11px] font-mono whitespace-nowrap">
+                          <div>{formatCurrency(ph.weighted_avg_selling)}</div>
+                          <div className="text-[10px] text-slate-400">Cost: {formatCurrency(ph.weighted_avg_cost)}</div>
+                        </TableCell>
+                        <TableCell className="text-[11px] max-w-[180px]">
+                          <div className="truncate text-slate-800" title={ph.reason || ''}>
+                            {ph.reason || '—'}
+                          </div>
+                          <div className="text-[10px] text-slate-500">{ph.changed_by_name}</div>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setEditModalProduct(null)}>
+              Cancel
+            </Button>
+            <Button type="submit" isLoading={updateProductMutation.isPending}>
+              Save Product Changes
+            </Button>
+          </DialogFooter>
+        </form>
       </Dialog>
 
       {/* Per-SKU Stock Audit & Movement History Modal */}
@@ -909,7 +1319,7 @@ export function Products() {
                   + Add Category
                 </button>
               </div>
-              <select
+              <Select
                 aria-label="Product Category"
                 className="w-full h-8 px-1 text-xs rounded-none border-0 border-b border-zinc-300 bg-transparent focus:outline-none focus:border-zinc-900 transition-colors"
                 {...register('category')}
@@ -920,7 +1330,7 @@ export function Products() {
                     {cat.name}{cat.code ? ` (${cat.code})` : ''}
                   </option>
                 ))}
-              </select>
+              </Select>
               {errors.category?.message && (
                 <p className="text-xs text-rose-600">{errors.category.message}</p>
               )}

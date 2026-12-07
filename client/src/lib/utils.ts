@@ -14,6 +14,8 @@ export function getCurrencyCode(): string {
   return useSiteSettingsStore.getState().settings.currency_code || 'INR'
 }
 
+const currencyFormatterCache = new Map<string, Intl.NumberFormat>()
+
 export function formatCurrency(
   amount: number | string | null | undefined,
   opts?: { currency?: string; locale?: string; symbol?: string }
@@ -26,10 +28,16 @@ export function formatCurrency(
   const symbol = opts?.symbol || cfg.currency_symbol || '₹'
 
   try {
-    return new Intl.NumberFormat(locale, {
-      style: 'currency',
-      currency,
-    }).format(safeVal)
+    const cacheKey = `${locale}|${currency}`
+    let formatter = currencyFormatterCache.get(cacheKey)
+    if (!formatter) {
+      formatter = new Intl.NumberFormat(locale, {
+        style: 'currency',
+        currency,
+      })
+      currencyFormatterCache.set(cacheKey, formatter)
+    }
+    return formatter.format(safeVal)
   } catch {
     return `${symbol}${safeVal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
   }

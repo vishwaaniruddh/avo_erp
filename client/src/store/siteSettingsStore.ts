@@ -55,7 +55,9 @@ interface SiteSettingsState {
 const initial = readCachedSettings()
 syncDocumentTitle(initial)
 
-export const useSiteSettingsStore = create<SiteSettingsState>((set) => ({
+let inFlightSettingsLoad: Promise<SiteSettings | null> | null = null
+
+export const useSiteSettingsStore = create<SiteSettingsState>((set, get) => ({
   settings: initial,
   loaded: false,
 
@@ -71,22 +73,29 @@ export const useSiteSettingsStore = create<SiteSettingsState>((set) => ({
   },
 
   loadSettings: async () => {
-    try {
-      const data = await siteSettingsApi.get()
-      if (data) {
-        const merged = { ...DEFAULT_SITE_SETTINGS, ...data }
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(merged))
-        } catch {
-          // Ignore storage write errors
+    if (get().loaded) return get().settings
+    if (inFlightSettingsLoad) return inFlightSettingsLoad
+    inFlightSettingsLoad = (async () => {
+      try {
+        const data = await siteSettingsApi.get()
+        if (data) {
+          const merged = { ...DEFAULT_SITE_SETTINGS, ...data }
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(merged))
+          } catch {
+            // Ignore storage write errors
+          }
+          syncDocumentTitle(merged)
+          set({ settings: merged, loaded: true })
+          return merged
         }
-        syncDocumentTitle(merged)
-        set({ settings: merged, loaded: true })
-        return merged
+      } catch {
+        // Keep current cached settings if endpoint temporarily unreachable
+      } finally {
+        inFlightSettingsLoad = null
       }
-    } catch {
-      // Keep current cached settings if endpoint temporarily unreachable
-    }
-    return null
+      return null
+    })()
+    return inFlightSettingsLoad
   },
 }))

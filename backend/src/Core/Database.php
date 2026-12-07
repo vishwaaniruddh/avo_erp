@@ -1076,6 +1076,88 @@ CREATE TABLE IF NOT EXISTS so_asset_allocations (
     allocation_status VARCHAR(40) NOT NULL DEFAULT 'Active',
     allocated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE TABLE IF NOT EXISTS metric_catalogue (
+    metric_code VARCHAR(64) PRIMARY KEY,
+    display_name VARCHAR(128) NOT NULL,
+    source_entity VARCHAR(64) NOT NULL,
+    formula_sql TEXT NOT NULL,
+    temporal_grain VARCHAR(32) NOT NULL,
+    unit_type VARCHAR(16) NOT NULL,
+    peer_comparator VARCHAR(64) NULL,
+    target_threshold DECIMAL(14, 2) NULL,
+    alert_breach_direction VARCHAR(8) NULL,
+    drill_route VARCHAR(160) NULL,
+    description TEXT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS role_dashboard_layouts (
+    layout_id VARCHAR(36) PRIMARY KEY,
+    role_type VARCHAR(32) NOT NULL,
+    panel_code VARCHAR(32) NOT NULL,
+    panel_title VARCHAR(128) NOT NULL,
+    widget_type VARCHAR(32) NOT NULL,
+    bound_metric_code VARCHAR(64) NOT NULL,
+    grid_position_json TEXT NOT NULL,
+    config_json TEXT NULL,
+    refresh_interval_sec INT DEFAULT 300,
+    is_active TINYINT(1) NOT NULL DEFAULT 1,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS report_saved_views (
+    view_id VARCHAR(36) PRIMARY KEY,
+    report_code VARCHAR(64) NOT NULL,
+    base_query_id VARCHAR(32) NOT NULL,
+    user_id VARCHAR(36) NOT NULL,
+    view_name VARCHAR(128) NOT NULL,
+    description TEXT NULL,
+    filter_criteria_json TEXT NOT NULL,
+    grouping_columns_json TEXT NOT NULL,
+    export_schedule_cron VARCHAR(64) NULL,
+    notification_channel VARCHAR(16) DEFAULT 'none',
+    recipients_json TEXT NULL,
+    is_system_default TINYINT(1) NOT NULL DEFAULT 0,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS report_dispatch_logs (
+    id {$pk},
+    view_id VARCHAR(36) NULL,
+    report_code VARCHAR(64) NOT NULL,
+    channel VARCHAR(24) NOT NULL,
+    recipient_summary VARCHAR(255) NULL,
+    row_count INT NOT NULL DEFAULT 0,
+    status VARCHAR(24) NOT NULL DEFAULT 'sent',
+    payload_preview TEXT NULL,
+    error_message TEXT NULL,
+    triggered_by_id INT NULL,
+    dispatched_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS product_price_history (
+    id {$pk},
+    product_id INT NOT NULL,
+    change_source VARCHAR(40) NOT NULL DEFAULT 'STOCK_INWARD',
+    pricing_strategy VARCHAR(30) NOT NULL DEFAULT 'latest_batch',
+    qty_before INT NOT NULL DEFAULT 0,
+    qty_delta INT NOT NULL DEFAULT 0,
+    qty_after INT NOT NULL DEFAULT 0,
+    old_cost_price DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+    new_cost_price DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+    applied_cost_price DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+    old_selling_price DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+    new_selling_price DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+    applied_selling_price DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+    weighted_avg_cost DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+    weighted_avg_selling DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+    reference_id VARCHAR(100) NULL,
+    reason TEXT NULL,
+    changed_by_id INT NULL,
+    changed_by_name VARCHAR(120) NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
 SQL;
 
         // Split by statement and execute safely
@@ -1188,6 +1270,7 @@ SQL;
         self::ensureIndex($pdo, $driver, 'invoice_payments', 'idx_ip_invoice_id', 'invoice_id');
         self::ensureIndex($pdo, $driver, 'invoice_payments', 'idx_ip_customer_id', 'customer_id');
         self::ensureIndex($pdo, $driver, 'product_categories', 'idx_pc_status', 'status');
+        self::ensureIndex($pdo, $driver, 'product_price_history', 'idx_pph_product', 'product_id, id');
     }
 
     public static function ensureSalesOrderM4ColumnsAndIndexes(PDO $pdo, string $driver): void

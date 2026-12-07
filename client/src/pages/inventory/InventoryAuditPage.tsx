@@ -17,6 +17,7 @@ import {
   ShieldCheck,
 } from 'lucide-react'
 import { inventoryApi, productApi } from '@/api/services'
+import { trackDownload } from '@/lib/telemetry'
 import { useAuthStore } from '@/store/authStore'
 import { useSiteSettingsStore } from '@/store/siteSettingsStore'
 import { Card, CardContent } from '@/components/ui/card'
@@ -30,6 +31,7 @@ import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } fr
 import { formatDate } from '@/lib/utils'
 import type { InventoryReconciliationRow, InventoryStockMovement } from '@/types'
 
+import { Select } from '@/components/ui/searchable-select'
 const MOVEMENT_TYPE_LABELS: Record<string, string> = {
   MANUAL_ADJUSTMENT: 'Manual Catalog Adjust',
   GRN_INWARD: 'GRN / Purchase Receipt',
@@ -195,13 +197,22 @@ export function InventoryAuditPage() {
           .join(',')
       ),
     ]
+    const filename = `inventory-audit-ledger-${new Date().toISOString().slice(0, 10)}.csv`
     const blob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = `inventory-audit-ledger-${new Date().toISOString().slice(0, 10)}.csv`
+    a.download = filename
     a.click()
     URL.revokeObjectURL(url)
+    trackDownload({
+      source_screen: '/inventory/audit',
+      download_type: 'CSV_EXPORT',
+      reference_code: 'INVENTORY_AUDIT',
+      filename,
+      file_format: 'CSV',
+      row_or_byte_count: movements.length,
+    })
   }
 
   return (
@@ -402,7 +413,7 @@ export function InventoryAuditPage() {
                   className="h-8 pl-8 text-xs bg-zinc-50/70"
                 />
               </div>
-              <select
+              <Select
                 aria-label="Filter by direction"
                 value={direction}
                 onChange={(e) => {
@@ -415,8 +426,8 @@ export function InventoryAuditPage() {
                 <option value="IN">IN (+) Receipts &amp; Returns</option>
                 <option value="OUT">OUT (-) Issues &amp; Deductions</option>
                 <option value="TRANSFER">TRANSFER / Dispatch Handover</option>
-              </select>
-              <select
+              </Select>
+              <Select
                 aria-label="Filter by movement type"
                 value={movementType}
                 onChange={(e) => {
@@ -431,8 +442,8 @@ export function InventoryAuditPage() {
                     {v}
                   </option>
                 ))}
-              </select>
-              <select
+              </Select>
+              <Select
                 aria-label="Filter by warehouse"
                 value={warehouseId}
                 onChange={(e) => {
@@ -448,7 +459,7 @@ export function InventoryAuditPage() {
                     {w.name}
                   </option>
                 ))}
-              </select>
+              </Select>
               <div className="flex items-center gap-1">
                 <Input
                   type="date"
@@ -845,7 +856,7 @@ export function InventoryAuditPage() {
           >
             <div>
               <Label className="text-xs">Reconciliation Strategy *</Label>
-              <select
+              <Select
                 value={reconcileMode}
                 onChange={(e) => setReconcileMode(e.target.value as any)}
                 className="w-full h-8 px-2 text-xs border border-zinc-200 rounded-md mt-1 bg-zinc-50"
@@ -856,12 +867,12 @@ export function InventoryAuditPage() {
                 <option value="SYNC_CATALOG_FROM_BINS">
                   Reset Catalog Stock to match Warehouse GOOD_STOCK sum ({reconcileRow.bin_good_stock})
                 </option>
-              </select>
+              </Select>
             </div>
             {reconcileMode === 'ADJUST_BIN_TO_CATALOG' && (
               <div>
                 <Label className="text-xs">Target Warehouse Hub *</Label>
-                <select
+                <Select
                   value={reconcileWarehouseId}
                   onChange={(e) => setReconcileWarehouseId(e.target.value)}
                   required
@@ -872,7 +883,7 @@ export function InventoryAuditPage() {
                       {w.name} ({w.code})
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
             )}
             <div>

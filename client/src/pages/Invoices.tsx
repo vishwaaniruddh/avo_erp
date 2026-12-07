@@ -24,6 +24,7 @@ import { Dialog, DialogHeader, DialogTitle, DialogDescription, DialogFooter } fr
 import { formatCurrency, formatDate } from '@/lib/utils'
 import type { Invoice, PaginatedResult } from '@/types'
 
+import { Select } from '@/components/ui/searchable-select'
 const PAYMENT_METHODS = [
   { value: 'NEFT', label: 'NEFT Bank Transfer', refLabel: 'UTR / Bank Reference #' },
   { value: 'RTGS', label: 'RTGS High-Value Transfer', refLabel: 'UTR Reference #' },
@@ -211,7 +212,7 @@ export function Invoices() {
 
           <div className="flex items-center space-x-2">
             <span className="text-xs text-slate-500 font-medium">Status:</span>
-            <select
+            <Select
               value={status}
               onChange={(e) => {
                 setStatus(e.target.value)
@@ -223,7 +224,7 @@ export function Invoices() {
               <option value="unpaid">Unpaid</option>
               <option value="partially_paid">Partially Paid</option>
               <option value="paid">Paid</option>
-            </select>
+            </Select>
           </div>
         </CardContent>
       </Card>
@@ -713,7 +714,7 @@ export function Invoices() {
                 <Label htmlFor={`${baseId}-method`} className="text-xs font-semibold">
                   Payment Method *
                 </Label>
-                <select
+                <Select
                   id={`${baseId}-method`}
                   value={payMethod}
                   onChange={(e) => setPayMethod(e.target.value)}
@@ -724,7 +725,7 @@ export function Invoices() {
                       {m.label}
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
 
               <div>

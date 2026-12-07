@@ -32,6 +32,7 @@ import type {
   ZoneMaster,
 } from '@/types'
 
+import { Select } from '@/components/ui/searchable-select'
 export function InventoryFreightPage() {
   const queryClient = useQueryClient()
   const baseId = useId()
@@ -360,7 +361,7 @@ export function InventoryFreightPage() {
                   className="h-8 pl-8 text-xs bg-zinc-50/60"
                 />
               </div>
-              <select
+              <Select
                 aria-label="Filter reconciliation status"
                 value={reconFilter}
                 onChange={(e) => setReconFilter(e.target.value)}
@@ -373,7 +374,7 @@ export function InventoryFreightPage() {
                 <option value="No_Rate_Card">No_Rate_Card</option>
                 <option value="Reconciled">Reconciled</option>
                 <option value="Pending_Bill">Pending_Bill</option>
-              </select>
+              </Select>
             </CardContent>
           </Card>
 
@@ -614,7 +615,7 @@ export function InventoryFreightPage() {
           {dispatches.some((d) => d.docket_lr_number) && (
             <div>
               <Label htmlFor={`${baseId}-lrdsp`} className="text-xs">Select Dispatched LR from DB (Optional Autofill)</Label>
-              <select
+              <Select
                 id={`${baseId}-lrdsp`}
                 value=""
                 onChange={(e) => {
@@ -641,7 +642,7 @@ export function InventoryFreightPage() {
                       {d.docket_lr_number} — {d.courier_name} ({d.customer_name})
                     </option>
                   ))}
-              </select>
+              </Select>
             </div>
           )}
           <div className="grid grid-cols-3 gap-2">
@@ -651,33 +652,33 @@ export function InventoryFreightPage() {
             </div>
             <div>
               <Label htmlFor={`${baseId}-lrmode`} className="text-xs">Mode</Label>
-              <select id={`${baseId}-lrmode`} value={lrMode} onChange={(e) => setLrMode(e.target.value)} className="w-full h-8 px-2 text-xs rounded-md border border-zinc-200 mt-1">
+              <Select id={`${baseId}-lrmode`} value={lrMode} onChange={(e) => setLrMode(e.target.value)} className="w-full h-8 px-2 text-xs rounded-md border border-zinc-200 mt-1">
                 <option value="Courier_Contract">Courier_Contract</option>
                 <option value="Local_Tempo">Local_Tempo (FR-04)</option>
-              </select>
+              </Select>
             </div>
             <div>
               <Label htmlFor={`${baseId}-lrcour`} className="text-xs">Courier</Label>
-              <select id={`${baseId}-lrcour`} value={lrCourierId} onChange={(e) => setLrCourierId(e.target.value)} className="w-full h-8 px-2 text-xs rounded-md border border-zinc-200 mt-1" required={lrMode !== 'Local_Tempo'}>
+              <Select id={`${baseId}-lrcour`} value={lrCourierId} onChange={(e) => setLrCourierId(e.target.value)} className="w-full h-8 px-2 text-xs rounded-md border border-zinc-200 mt-1" required={lrMode !== 'Local_Tempo'}>
                 <option value="">-- Select Courier --</option>
                 {couriers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
+              </Select>
             </div>
           </div>
           <div className="grid grid-cols-2 gap-2">
             <div>
               <Label htmlFor={`${baseId}-lrorig`} className="text-xs">Origin Hub *</Label>
-              <select id={`${baseId}-lrorig`} value={lrOriginWhId} onChange={(e) => setLrOriginWhId(e.target.value)} className="w-full h-8 px-2 text-xs rounded-md border border-zinc-200 mt-1" required>
+              <Select id={`${baseId}-lrorig`} value={lrOriginWhId} onChange={(e) => setLrOriginWhId(e.target.value)} className="w-full h-8 px-2 text-xs rounded-md border border-zinc-200 mt-1" required>
                 <option value="">-- Select Origin Hub --</option>
                 {warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
-              </select>
+              </Select>
             </div>
             <div>
               <Label htmlFor={`${baseId}-lrdest`} className="text-xs">Destination Zone *</Label>
-              <select id={`${baseId}-lrdest`} value={lrDestZoneId} onChange={(e) => setLrDestZoneId(e.target.value)} className="w-full h-8 px-2 text-xs rounded-md border border-zinc-200 mt-1" required>
+              <Select id={`${baseId}-lrdest`} value={lrDestZoneId} onChange={(e) => setLrDestZoneId(e.target.value)} className="w-full h-8 px-2 text-xs rounded-md border border-zinc-200 mt-1" required>
                 <option value="">-- Select Zone --</option>
                 {zones.map((z) => <option key={z.id} value={z.id}>{z.name}</option>)}
-              </select>
+              </Select>
             </div>
           </div>
           <div className="grid grid-cols-3 gap-2">
@@ -691,10 +692,10 @@ export function InventoryFreightPage() {
             </div>
             <div>
               <Label htmlFor={`${baseId}-lrmeth`} className="text-xs">Split Method (FR-05)</Label>
-              <select id={`${baseId}-lrmeth`} value={lrMethod} onChange={(e) => setLrMethod(e.target.value as any)} className="w-full h-8 px-2 text-xs rounded-md border border-zinc-200 mt-1">
+              <Select id={`${baseId}-lrmeth`} value={lrMethod} onChange={(e) => setLrMethod(e.target.value as any)} className="w-full h-8 px-2 text-xs rounded-md border border-zinc-200 mt-1">
                 <option value="VALUE">Value Pro-Rata</option>
                 <option value="EQUAL">Equal Split</option>
-              </select>
+              </Select>
             </div>
           </div>
           <div className="p-2 rounded bg-zinc-50 border border-zinc-200 text-xs flex justify-between">
@@ -780,25 +781,25 @@ export function InventoryFreightPage() {
         >
           <div>
             <Label htmlFor={`${baseId}-rcc`} className="text-xs">Courier *</Label>
-            <select id={`${baseId}-rcc`} value={rcCourierId} onChange={(e) => setRcCourierId(e.target.value)} className="w-full h-8 px-2 text-xs rounded-md border border-zinc-200 mt-1" required>
+            <Select id={`${baseId}-rcc`} value={rcCourierId} onChange={(e) => setRcCourierId(e.target.value)} className="w-full h-8 px-2 text-xs rounded-md border border-zinc-200 mt-1" required>
               <option value="">-- Select Courier --</option>
               {couriers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
+            </Select>
           </div>
           <div className="grid grid-cols-2 gap-2">
             <div>
               <Label htmlFor={`${baseId}-rco`} className="text-xs">Origin Hub *</Label>
-              <select id={`${baseId}-rco`} value={rcOriginId} onChange={(e) => setRcOriginId(e.target.value)} className="w-full h-8 px-2 text-xs rounded-md border border-zinc-200 mt-1" required>
+              <Select id={`${baseId}-rco`} value={rcOriginId} onChange={(e) => setRcOriginId(e.target.value)} className="w-full h-8 px-2 text-xs rounded-md border border-zinc-200 mt-1" required>
                 <option value="">-- Select Hub --</option>
                 {warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
-              </select>
+              </Select>
             </div>
             <div>
               <Label htmlFor={`${baseId}-rcz`} className="text-xs">Dest Zone *</Label>
-              <select id={`${baseId}-rcz`} value={rcDestZoneId} onChange={(e) => setRcDestZoneId(e.target.value)} className="w-full h-8 px-2 text-xs rounded-md border border-zinc-200 mt-1" required>
+              <Select id={`${baseId}-rcz`} value={rcDestZoneId} onChange={(e) => setRcDestZoneId(e.target.value)} className="w-full h-8 px-2 text-xs rounded-md border border-zinc-200 mt-1" required>
                 <option value="">-- Select Zone --</option>
                 {zones.map((z) => <option key={z.id} value={z.id}>{z.name}</option>)}
-              </select>
+              </Select>
             </div>
           </div>
           <div className="grid grid-cols-4 gap-2">
@@ -848,18 +849,18 @@ export function InventoryFreightPage() {
           <div className="grid grid-cols-2 gap-2">
             <div>
               <Label htmlFor={`${baseId}-exwh`} className="text-xs">Warehouse *</Label>
-              <select id={`${baseId}-exwh`} value={expWhId} onChange={(e) => setExpWhId(e.target.value)} className="w-full h-8 px-2 text-xs rounded-md border border-zinc-200 mt-1" required>
+              <Select id={`${baseId}-exwh`} value={expWhId} onChange={(e) => setExpWhId(e.target.value)} className="w-full h-8 px-2 text-xs rounded-md border border-zinc-200 mt-1" required>
                 <option value="">-- Select Warehouse --</option>
                 {warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
-              </select>
+              </Select>
             </div>
             <div>
               <Label htmlFor={`${baseId}-extype`} className="text-xs">Category</Label>
-              <select id={`${baseId}-extype`} value={expType} onChange={(e) => setExpType(e.target.value)} className="w-full h-8 px-2 text-xs rounded-md border border-zinc-200 mt-1">
+              <Select id={`${baseId}-extype`} value={expType} onChange={(e) => setExpType(e.target.value)} className="w-full h-8 px-2 text-xs rounded-md border border-zinc-200 mt-1">
                 <option value="Delivery_Expense">Delivery_Expense</option>
                 <option value="Warehouse_Expense">Warehouse_Expense</option>
                 <option value="Local_Purchase_Claim">Local_Purchase_Claim</option>
-              </select>
+              </Select>
             </div>
           </div>
           <div className="grid grid-cols-2 gap-2">
