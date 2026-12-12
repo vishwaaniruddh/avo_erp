@@ -183,6 +183,23 @@ class CasbinEnforcer
             return in_array($roleType, ['Executive', 'Admin', 'Finance', 'Sales', 'Service Desk', 'Operations/Warehouse', 'Project'], true);
         }
 
+        // =========================================================================
+        // Service Desk & Multi-Channel Service Tickets (/api/service-tickets & /api/v1/service-tickets)
+        // =========================================================================
+        if (preg_match('#^/api/(v1/)?service-categories#', $path)) {
+            if ($method === 'GET') {
+                return in_array($roleType, ['Executive', 'Admin', 'Service Desk', 'Service Field', 'Repair', 'Sales', 'Operations/Warehouse', 'Project', 'Finance'], true);
+            }
+            return $role === 'admin' || in_array($roleType, ['Admin', 'Executive'], true) || ($roleType === 'Service Desk' && in_array($level, ['L2', 'L3'], true));
+        }
+
+        if (preg_match('#^/api/(v1/)?service-tickets#', $path)) {
+            if ($method === 'GET') {
+                return in_array($roleType, ['Executive', 'Admin', 'Service Desk', 'Service Field', 'Repair', 'Sales', 'Operations/Warehouse', 'Project', 'Finance'], true);
+            }
+            return in_array($roleType, ['Executive', 'Admin', 'Service Desk', 'Service Field', 'Repair', 'Sales', 'Operations/Warehouse', 'Project'], true);
+        }
+
         // Standard role enforcement fallback via Casbin policy engine
         $mappedRole = self::mapRoleTypeToLegacy($roleType, $role);
         return self::getInstance()->enforce($mappedRole, $path, $method);

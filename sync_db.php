@@ -915,26 +915,113 @@ function syncColumnDefinition($table, $col, $localConn, $serverConn)
 // ============================================================================
 // Standard POST Actions (Schema Sync + Non-JS Data Sync Fallback)
 // ============================================================================
+function createMissingTable(string $tableName, mysqli $sourceConn, mysqli $targetConn): true|string
+{
+    $escaped = $sourceConn->real_escape_string($tableName);
+    $res = $sourceConn->query("SHOW CREATE TABLE `$escaped`");
+    if (!$res || !($row = $res->fetch_assoc())) {
+        return "Error fetching table structure for `$tableName`.";
+    }
+    $createSQL = $row['Create Table'] ?? '';
+    if ($createSQL === '') {
+        return "Empty CREATE TABLE statement for `$tableName`.";
+    }
+
+    // Collect existing FK constraint names on target schema to avoid InnoDB errno 121 collisions
+    // (e.g. tables migrated with numeric CONSTRAINT `1` / `2` names)
+    $existingFks = [];
+    if ($fkRes = @$targetConn->query("SELECT CONSTRAINT_NAME FROM information_schema.TABLE_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE() AND CONSTRAINT_TYPE = 'FOREIGN KEY'")) {
+        while ($fkRow = $fkRes->fetch_assoc()) {
+            $existingFks[strtolower((string) $fkRow['CONSTRAINT_NAME'])] = true;
+        }
+    }
+    $createSQL = preg_replace_callback(
+        '/\bCONSTRAINT\s+`([^`]+)`\s+(FOREIGN\s+KEY\b)/i',
+        static function (array $m) use ($existingFks): string {
+            $fkName = $m[1];
+            if (ctype_digit($fkName) || isset($existingFks[strtolower($fkName)])) {
+                return $m[2];
+            }
+            return $m[0];
+        },
+        $createSQL
+    ) ?? $createSQL;
+
+    $targetConn->query("SET FOREIGN_KEY_CHECKS=0");
+    try {
+        $targetConn->query($createSQL);
+        return true;
+    } catch (Throwable $e) {
+        return $e->getMessage();
+    } finally {
+        @$targetConn->query("SET FOREIGN_KEY_CHECKS=1");
+    }
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    // Handle Sync Table Action
+    // Handle Sync Table Action (Local -> Server)
     if (isset($_POST['sync_table'])) {
         $tableToSync = $_POST['sync_table'];
         if (!in_array($tableToSync, $localTables, true)) {
             echo "<script>alert('Invalid table specified.');</script>";
         } else {
-            $res = $localConn->query("SHOW CREATE TABLE `$tableToSync`");
-            if ($res && $row = $res->fetch_assoc()) {
-                $createSQL = $row['Create Table'];
-                if ($serverConn->query($createSQL)) {
-                    echo "<script>alert('Table `$tableToSync` created successfully on server.'); window.location.href='sync_db.php';</script>";
-                    exit;
-                } else {
-                    echo "<script>alert('Error creating table: " . addslashes($serverConn->error) . "');</script>";
-                }
+            $res = createMissingTable($tableToSync, $localConn, $serverConn);
+            if ($res === true) {
+                echo "<script>alert('Table `$tableToSync` created successfully on server.'); window.location.href='sync_db.php';</script>";
+                exit;
             } else {
-                echo "<script>alert('Error fetching local table structure.');</script>";
+                echo "<script>alert('Error creating table: " . addslashes($res) . "');</script>";
             }
         }
+    }
+
+    // Handle Sync Table Action (Server -> Local)
+    if (isset($_POST['sync_table_to_local'])) {
+        $tableToSync = $_POST['sync_table_to_local'];
+        if (!in_array($tableToSync, $uniqueToServer, true)) {
+            echo "<script>alert('Invalid or already existing local table specified.');</script>";
+        } else {
+            $res = createMissingTable($tableToSync, $serverConn, $localConn);
+            if ($res === true) {
+                echo "<script>alert('Table `" . addslashes($tableToSync) . "` created successfully in local DB! You can now pull its rows in the Data Sync section below.'); window.location.href='sync_db.php';</script>";
+                exit;
+            } else {
+                echo "<script>alert('Error creating local table: " . addslashes($res) . "');</script>";
+            }
+        }
+    }
+
+    // Handle Sync All Server Tables -> Local
+    if (isset($_POST['sync_all_tables_to_local'])) {
+        if (empty($uniqueToServer)) {
+            echo "<script>alert('No missing server tables to sync locally.'); window.location.href='sync_db.php';</script>";
+            exit;
+        }
+        $createdCount = 0;
+        $errors = [];
+        // Disable FK checks across the batch and retry once if dependency ordering matters
+        $pending = $uniqueToServer;
+        for ($pass = 0; $pass < 2 && !empty($pending); $pass++) {
+            $nextPending = [];
+            foreach ($pending as $tbl) {
+                $res = createMissingTable($tbl, $serverConn, $localConn);
+                if ($res === true) {
+                    $createdCount++;
+                } elseif ($pass === 0) {
+                    $nextPending[] = $tbl;
+                } else {
+                    $errors[] = "$tbl: $res";
+                }
+            }
+            $pending = $nextPending;
+        }
+        if (empty($errors)) {
+            echo "<script>alert('All $createdCount missing server table(s) created locally! You can now sync their rows in the Data Sync section below.'); window.location.href='sync_db.php';</script>";
+        } else {
+            $errMsg = addslashes(implode("\n", $errors));
+            echo "<script>alert('Created $createdCount table(s) locally. Errors:\\n$errMsg'); window.location.href='sync_db.php';</script>";
+        }
+        exit;
     }
 
     // Handle Sync Column Action
@@ -1551,19 +1638,38 @@ $page_title = "Database Sync";
             <?php endif; ?>
         </table>
 
-        <div class="section-title">Tables Only in Server DB</div>
+        <div class="section-title" style="display: flex; align-items: center; justify-content: space-between; gap: 12px;">
+            <span>Tables Only in Server DB</span>
+            <?php if (!empty($uniqueToServer)): ?>
+                <form method="POST"
+                    onsubmit="return confirm('Create all <?php echo count($uniqueToServer); ?> missing server table(s) in your local database?');"
+                    style="margin: 0;">
+                    <input type="hidden" name="sync_all_tables_to_local" value="1">
+                    <button type="submit" class="btn-sync btn-emerald btn-sm">Sync All to Local (<?php echo count($uniqueToServer); ?>)</button>
+                </form>
+            <?php endif; ?>
+        </div>
         <table>
             <tr>
                 <th>Table Name</th>
+                <th style="width: 170px; text-align: right;">Action</th>
             </tr>
             <?php if (empty($uniqueToServer)): ?>
                 <tr>
-                    <td style="color:#64748b; text-align:center;">None</td>
+                    <td colspan="2" style="color:#64748b; text-align:center;">None</td>
                 </tr>
             <?php else: ?>
                 <?php foreach ($uniqueToServer as $table): ?>
                     <tr>
                         <td><?php echo htmlspecialchars($table); ?></td>
+                        <td style="text-align: right;">
+                            <form method="POST"
+                                onsubmit="return confirm('Create table `<?php echo htmlspecialchars($table, ENT_QUOTES); ?>` in your local database from Server DB?');"
+                                style="margin: 0;">
+                                <input type="hidden" name="sync_table_to_local" value="<?php echo htmlspecialchars($table); ?>">
+                                <button type="submit" class="btn-sync btn-emerald">Sync to Local</button>
+                            </form>
+                        </td>
                     </tr>
                 <?php endforeach; ?>
             <?php endif; ?>

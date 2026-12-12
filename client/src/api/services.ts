@@ -7,6 +7,7 @@ import type {
   CountryMaster,
   CourierMaster,
   Customer,
+  DashboardMetrics,
   EffectiveScope,
   EmailSetting,
   EngineerSparesCustody,
@@ -224,24 +225,10 @@ export const scrapApi = {
 }
 
 export const dashboardApi = {
-  getMetrics: async () => {
-    const res = (await api.get('/dashboard')) as unknown as ApiResponse<{
-      kpis: {
-        total_revenue: number
-        pending_approvals: number
-        low_stock_count: number
-        total_orders: number
-      }
-      status_distribution: { status: string; count: number }[]
-      category_breakdown: {
-        category: string
-        item_count: number
-        total_stock: number
-        inventory_value: number
-      }[]
-      recent_invoices: Invoice[]
-      low_stock_items: Product[]
-    }>
+  getMetrics: async (forceRefresh = false) => {
+    const res = (await api.get('/dashboard', {
+      params: forceRefresh ? { refresh: '1' } : undefined,
+    })) as unknown as ApiResponse<DashboardMetrics>
     return res.data!
   },
 }

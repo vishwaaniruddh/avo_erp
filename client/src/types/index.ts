@@ -1660,3 +1660,113 @@ export interface HrLeaveEntry {
   delegate_user_name?: string | null
   hr_sync_status: string
 }
+
+export interface DashboardMetrics {
+  kpis: {
+    total_revenue: number
+    collected_amount: number
+    outstanding_ar: number
+    collection_rate_pct: number
+    order_book_value: number
+    total_orders: number
+    pending_approvals: number
+    ss3_pending_approvals: number
+    ss3_overdue: number
+    low_stock_count: number
+    total_skus: number
+    inventory_total_value: number
+    inventory_bin_units: number
+    active_customers: number
+    active_sites: number
+    total_assets: number
+    open_temp_sites: number
+    temp_exposure_inr: number
+    total_dispatches: number
+    delayed_dispatches: number
+    freight_billed_inr: number
+    freight_variance_inr: number
+    pipeline_value: number
+    leads_count: number
+    quotes_total_val: number
+    below_msp_quotes: number
+  }
+  daily_pulse: {
+    date: string
+    label: string
+    orders_count: number
+    order_value: number
+    invoiced_value: number
+    collected_value: number
+  }[]
+  monthly_trend: {
+    month: string
+    label: string
+    orders_count: number
+    order_value: number
+    invoiced_value: number
+    collected_value: number
+  }[]
+  commercial_funnel: {
+    stage: string
+    count: number
+    value: number
+  }[]
+  status_distribution: {
+    status: string
+    count: number
+    value: number
+  }[]
+  supply_type_mix: {
+    supply_type: string
+    count: number
+    value: number
+  }[]
+  category_breakdown: {
+    category: string
+    item_count: number
+    total_stock: number
+    inventory_value: number
+    avg_margin_pct: number
+  }[]
+  inventory_bin_health: {
+    bin_type: string
+    rows_count: number
+    units: number
+    reserved_units: number
+  }[]
+  dispatch_sla_breakdown: {
+    status: string
+    count: number
+  }[]
+  site_coverage_split: {
+    coverage_status: string
+    count: number
+  }[]
+  top_customers: {
+    customer_id: number
+    customer_name: string
+    orders_count: number
+    order_value: number
+    invoiced_value: number
+    paid_value: number
+    outstanding_value: number
+  }[]
+  telemetry_snapshot: {
+    audit_events_7d: number
+    api_calls_24h: number
+    downloads_7d: number
+  }
+  recent_invoices: Invoice[]
+  recent_orders: {
+    id: number
+    order_number: string
+    customer_id: number
+    customer_name: string
+    supply_type?: string
+    grand_total: number
+    status: string
+    created_at: string
+  }[]
+  low_stock_items: Product[]
+  generated_at?: string
+}

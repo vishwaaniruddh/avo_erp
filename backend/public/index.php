@@ -36,6 +36,7 @@ use App\Controllers\ProductController;
 use App\Controllers\SalesController;
 use App\Controllers\SalesOrderM4Controller;
 use App\Controllers\ScrapController;
+use App\Controllers\ServiceTicketController;
 use App\Controllers\SiteAssetController;
 use App\Controllers\SiteSettingsController;
 use App\Controllers\Ss8Controller;
@@ -346,5 +347,26 @@ $router->get('/api/inventory/categories', [InventoryController::class, 'getProdu
 $router->post('/api/inventory/categories', [InventoryController::class, 'createProductCategory'], $authAndRbac);
 $router->put('/api/inventory/categories/{id}', [InventoryController::class, 'updateProductCategory'], $authAndRbac);
 $router->delete('/api/inventory/categories/{id}', [InventoryController::class, 'deleteProductCategory'], $authAndRbac);
+
+// Multi-Channel Service Tickets & Service Categories
+foreach (['/api/service-tickets', '/api/v1/service-tickets'] as $stBase) {
+    $router->get($stBase, [ServiceTicketController::class, 'index'], $authAndRbac);
+    $router->get($stBase . '/unresolved', [ServiceTicketController::class, 'unresolved'], $authAndRbac);
+    $router->post($stBase, [ServiceTicketController::class, 'store'], $authAndRbac);
+    $router->get($stBase . '/{id}', [ServiceTicketController::class, 'show'], $authAndRbac);
+    $router->get($stBase . '/{id}/history', [ServiceTicketController::class, 'history'], $authAndRbac);
+    $router->post($stBase . '/{id}/link-customer', [ServiceTicketController::class, 'linkCustomer'], $authAndRbac);
+    $router->post($stBase . '/{id}/assign', [ServiceTicketController::class, 'assign'], $authAndRbac);
+    $router->post($stBase . '/{id}/status', [ServiceTicketController::class, 'updateStatus'], $authAndRbac);
+    $router->patch($stBase . '/{id}/status', [ServiceTicketController::class, 'updateStatus'], $authAndRbac);
+    $router->post($stBase . '/{id}/notes', [ServiceTicketController::class, 'addNote'], $authAndRbac);
+    $router->post($stBase . '/{id}/attachments', [ServiceTicketController::class, 'uploadAttachment'], $authAndRbac);
+    $router->get($stBase . '/{id}/attachments/{attachmentId}/download', [ServiceTicketController::class, 'downloadAttachment'], $authAndRbac);
+}
+foreach (['/api/service-categories', '/api/v1/service-categories'] as $scBase) {
+    $router->get($scBase, [ServiceTicketController::class, 'listCategories'], $authAndRbac);
+    $router->post($scBase, [ServiceTicketController::class, 'createCategory'], $authAndRbac);
+    $router->put($scBase . '/{id}', [ServiceTicketController::class, 'updateCategory'], $authAndRbac);
+}
 
 $router->dispatch($request);

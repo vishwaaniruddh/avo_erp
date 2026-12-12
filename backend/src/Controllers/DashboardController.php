@@ -9,7 +9,8 @@ class DashboardController extends BaseController
 {
     public function index(Request $request): void
     {
-        $metrics = DashboardService::getMetrics();
+        $forceRefresh = ($request->query('refresh') ?? '') === '1';
+        $metrics = DashboardService::getMetrics($forceRefresh);
         $this->ok($metrics, 'Dashboard metrics retrieved');
     }
 }
