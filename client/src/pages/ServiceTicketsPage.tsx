@@ -1,33 +1,22 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMemo, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
-  AlertTriangle,
-  CheckCircle2,
   Download,
   Eye,
   FilePlus2,
-  History,
-  Link2,
   Loader2,
-  MessageSquarePlus,
-  Paperclip,
   RefreshCw,
   Search,
   ShieldAlert,
   Ticket,
-  Upload,
-  UserCheck,
-  X,
 } from 'lucide-react'
-import { customerApi, identityApi, serviceTicketApi } from '@/api/services'
+import { serviceTicketApi } from '@/api/services'
 import type {
-  Customer,
   ServiceTicket,
   ServiceTicketChannel,
   ServiceTicketPriority,
   ServiceTicketStatus,
-  User,
 } from '@/types'
 import { useAuthStore } from '@/store/authStore'
 import { trackDownload } from '@/lib/telemetry'
@@ -70,13 +59,6 @@ function formatDateTime(val?: string | null): string {
     hour: '2-digit',
     minute: '2-digit',
   })
-}
-
-function formatBytes(bytes?: number | null): string {
-  if (!bytes || bytes <= 0) return '—'
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
 }
 
 function priorityBadgeClass(priority: string): string {
@@ -149,36 +131,6 @@ export function ServiceTicketsPage() {
   const [page, setPage] = useState(1)
   const [limit, setLimit] = useState(20)
 
-  const [selectedTicketId, setSelectedTicketId] = useState<number | null>(null)
-  const dialogRef = useRef<HTMLDialogElement | null>(null)
-  const pressedOutsideRef = useRef(false)
-  const [actionFeedback, setActionFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(
-    null
-  )
-
-  // Modal action draft fields (fall back to loaded ticket values)
-  const [nextStatusDraft, setNextStatusDraft] = useState<string | null>(null)
-  const [statusRemarks, setStatusRemarks] = useState('')
-  const [assigneeDraft, setAssigneeDraft] = useState<string | null>(null)
-  const [assignRemarks, setAssignRemarks] = useState('')
-  const [linkCustomerDraft, setLinkCustomerDraft] = useState<string | null>(null)
-  const [linkRemarks, setLinkRemarks] = useState('')
-  const [noteText, setNoteText] = useState('')
-  const [selectedFile, setSelectedFile] = useState<File | null>(null)
-
-  // Native <dialog> open / close lifecycle
-  useEffect(() => {
-    const dialog = dialogRef.current
-    if (!dialog) return
-    if (selectedTicketId !== null) {
-      if (!dialog.open) {
-        dialog.showModal()
-      }
-    } else if (dialog.open) {
-      dialog.close()
-    }
-  }, [selectedTicketId])
-
   const ticketsQuery = useQuery({
     queryKey: [
       'service-tickets',
@@ -222,37 +174,6 @@ export function ServiceTicketsPage() {
     retry: false,
   })
 
-  const detailQuery = useQuery({
-    queryKey: ['service-tickets', 'detail', selectedTicketId],
-    queryFn: () => serviceTicketApi.getById(selectedTicketId!),
-    enabled: selectedTicketId !== null,
-    retry: false,
-  })
-
-  const usersQuery = useQuery({
-    queryKey: ['users', 'sr-assignees'],
-    queryFn: () => identityApi.getUsers(),
-    enabled: selectedTicketId !== null && canManage,
-    retry: false,
-  })
-
-  const customersQuery = useQuery({
-    queryKey: ['customers', 'sr-link-list'],
-    queryFn: async () => {
-      const res = await customerApi.getAll({ all: true })
-      return Array.isArray(res) ? res : res.data || []
-    },
-    enabled: selectedTicketId !== null && canManage,
-    retry: false,
-  })
-
-  const activeTicket = detailQuery.data
-  const nextStatus = nextStatusDraft ?? activeTicket?.status ?? ''
-  const assigneeId =
-    assigneeDraft ?? (activeTicket?.assigned_to ? String(activeTicket.assigned_to) : '')
-  const linkCustomerId =
-    linkCustomerDraft ?? (activeTicket?.customer_id ? String(activeTicket.customer_id) : '')
-
   const displayedTickets = useMemo<ServiceTicket[]>(() => {
     if (viewMode === 'unresolved') {
       const list = unresolvedQuery.data || []
@@ -286,82 +207,6 @@ export function ServiceTicketsPage() {
 
   const refreshAll = () => {
     queryClient.invalidateQueries({ queryKey: ['service-tickets'] })
-  }
-
-  const updateStatusMutation = useMutation({
-    mutationFn: () => serviceTicketApi.updateStatus(selectedTicketId!, nextStatus, statusRemarks),
-    onSuccess: () => {
-      setStatusRemarks('')
-      setNextStatusDraft(null)
-      setActionFeedback({ type: 'ok', text: `Status updated to ${nextStatus}.` })
-      refreshAll()
-    },
-    onError: (err: any) =>
-      setActionFeedback({ type: 'err', text: err?.message || 'Unable to update status.' }),
-  })
-
-  const assignMutation = useMutation({
-    mutationFn: () =>
-      serviceTicketApi.assign(selectedTicketId!, Number(assigneeId), assignRemarks),
-    onSuccess: () => {
-      setAssignRemarks('')
-      setAssigneeDraft(null)
-      setActionFeedback({ type: 'ok', text: 'Assignee updated.' })
-      refreshAll()
-    },
-    onError: (err: any) =>
-      setActionFeedback({ type: 'err', text: err?.message || 'Unable to assign ticket.' }),
-  })
-
-  const linkCustomerMutation = useMutation({
-    mutationFn: () =>
-      serviceTicketApi.linkCustomer(selectedTicketId!, Number(linkCustomerId), linkRemarks),
-    onSuccess: () => {
-      setLinkRemarks('')
-      setLinkCustomerDraft(null)
-      setActionFeedback({ type: 'ok', text: 'Customer linked to ticket.' })
-      refreshAll()
-    },
-    onError: (err: any) =>
-      setActionFeedback({ type: 'err', text: err?.message || 'Unable to link customer.' }),
-  })
-
-  const addNoteMutation = useMutation({
-    mutationFn: () => serviceTicketApi.addNote(selectedTicketId!, noteText),
-    onSuccess: () => {
-      setNoteText('')
-      setActionFeedback({ type: 'ok', text: 'Note added to ticket timeline.' })
-      refreshAll()
-    },
-    onError: (err: any) =>
-      setActionFeedback({ type: 'err', text: err?.message || 'Unable to add note.' }),
-  })
-
-  const uploadAttachmentMutation = useMutation({
-    mutationFn: () => serviceTicketApi.uploadAttachment(selectedTicketId!, selectedFile!),
-    onSuccess: () => {
-      setSelectedFile(null)
-      setActionFeedback({ type: 'ok', text: 'Attachment uploaded.' })
-      refreshAll()
-    },
-    onError: (err: any) =>
-      setActionFeedback({ type: 'err', text: err?.message || 'Unable to upload attachment.' }),
-  })
-
-  const handleDownloadAttachment = async (ticketId: number, attachmentId: number, fileName: string) => {
-    try {
-      const blob = await serviceTicketApi.downloadAttachmentBlob(ticketId, attachmentId)
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = fileName
-      document.body.appendChild(a)
-      a.click()
-      a.remove()
-      URL.revokeObjectURL(url)
-    } catch (err: any) {
-      setActionFeedback({ type: 'err', text: err?.message || 'Unable to download attachment.' })
-    }
   }
 
   const handleSearchSubmit = (e: React.FormEvent) => {
@@ -448,24 +293,6 @@ export function ServiceTicketsPage() {
       file_format: 'CSV',
       row_or_byte_count: displayedTickets.length,
     })
-  }
-
-  const openTicketModal = (ticketId: number) => {
-    setActionFeedback(null)
-    setNextStatusDraft(null)
-    setStatusRemarks('')
-    setAssigneeDraft(null)
-    setAssignRemarks('')
-    setLinkCustomerDraft(null)
-    setLinkRemarks('')
-    setNoteText('')
-    setSelectedFile(null)
-    setSelectedTicketId(ticketId)
-  }
-
-  const closeTicketModal = () => {
-    setSelectedTicketId(null)
-    setActionFeedback(null)
   }
 
   const activeError = (viewMode === 'unresolved' ? unresolvedQuery.error : ticketsQuery.error) as any
@@ -713,7 +540,7 @@ export function ServiceTicketsPage() {
         </CardContent>
       </Card>
 
-      {/* Error State (explicitly surfaces 403 RBAC errors!) */}
+      {/* Error State (explicitly surfaces 403 RBAC errors) */}
       {activeError && (
         <Card className="border-rose-300 bg-rose-50">
           <CardContent className="p-4 flex items-start gap-2.5 text-rose-900">
@@ -778,13 +605,12 @@ export function ServiceTicketsPage() {
                 displayedTickets.map((t) => (
                   <TableRow key={t.id}>
                     <TableCell className="font-mono font-semibold text-zinc-900">
-                      <button
-                        type="button"
-                        onClick={() => openTicketModal(t.id)}
-                        className="hover:underline text-left cursor-pointer"
+                      <Link
+                        to={`/service-requests/tickets/${t.id}`}
+                        className="hover:underline"
                       >
                         {t.ticket_number}
-                      </button>
+                      </Link>
                     </TableCell>
                     <TableCell>
                       <span
@@ -843,16 +669,17 @@ export function ServiceTicketsPage() {
                       {formatDateTime(t.reported_at || t.created_at)}
                     </TableCell>
                     <TableCell className="text-right">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="h-7 px-2 text-[11px]"
-                        onClick={() => openTicketModal(t.id)}
-                      >
-                        <Eye className="w-3 h-3 mr-1" />
-                        View
-                      </Button>
+                      <Link to={`/service-requests/tickets/${t.id}`}>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="h-7 px-2 text-[11px]"
+                        >
+                          <Eye className="w-3 h-3 mr-1" />
+                          View
+                        </Button>
+                      </Link>
                     </TableCell>
                   </TableRow>
                 ))
@@ -875,405 +702,6 @@ export function ServiceTicketsPage() {
           />
         )}
       </Card>
-
-      {/* Native <dialog> Ticket Detail & Actions Modal */}
-      <dialog
-        ref={dialogRef}
-        aria-labelledby="ticket-dialog-title"
-        onCancel={(e) => {
-          e.preventDefault()
-          closeTicketModal()
-        }}
-        onClose={() => {
-          if (dialogRef.current) dialogRef.current.returnValue = ''
-          closeTicketModal()
-        }}
-        onPointerDown={(e) => {
-          const dialog = dialogRef.current
-          if (!dialog) return
-          const r = dialog.getBoundingClientRect()
-          pressedOutsideRef.current =
-            e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom
-        }}
-        onPointerUp={(e) => {
-          const dialog = dialogRef.current
-          if (!dialog || !pressedOutsideRef.current) return
-          const r = dialog.getBoundingClientRect()
-          const releasedOutside =
-            e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom
-          if (releasedOutside) {
-            closeTicketModal()
-          }
-          pressedOutsideRef.current = false
-        }}
-        className="m-auto w-[min(96vw,56rem)] max-h-[90vh] rounded-xl border border-zinc-200 bg-white p-0 text-zinc-900 shadow-2xl overflow-hidden"
-      >
-        <div className="flex flex-col max-h-[90vh]">
-          <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-zinc-200 bg-zinc-50 shrink-0">
-            <div className="min-w-0">
-              <h1 id="ticket-dialog-title" className="text-base font-bold text-zinc-900 truncate">
-                {activeTicket ? activeTicket.ticket_number : 'Ticket Details'}
-              </h1>
-              {activeTicket && (
-                <p className="text-xs text-zinc-600 mt-0.5 truncate">{activeTicket.subject}</p>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={closeTicketModal}
-              aria-label="Close ticket details"
-              className="rounded-md p-1.5 text-zinc-500 hover:bg-zinc-200 hover:text-zinc-900 cursor-pointer shrink-0"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-
-          <div className="overflow-y-auto p-5 space-y-5 flex-1">
-            {actionFeedback && (
-              <div
-                role="status"
-                className={`rounded-md border px-3 py-2 text-xs flex items-center gap-2 ${
-                  actionFeedback.type === 'ok'
-                    ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
-                    : 'border-rose-200 bg-rose-50 text-rose-900'
-                }`}
-              >
-                {actionFeedback.type === 'ok' ? (
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                ) : (
-                  <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
-                )}
-                <span>{actionFeedback.text}</span>
-              </div>
-            )}
-
-            {detailQuery.isLoading ? (
-              <div className="py-10 text-center text-xs text-zinc-500">
-                <Loader2 className="w-4 h-4 animate-spin inline mr-2" />
-                Loading ticket details...
-              </div>
-            ) : detailQuery.isError ? (
-              <div className="rounded-md border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
-                {(detailQuery.error as any)?.message || 'Unable to load ticket details.'}
-              </div>
-            ) : activeTicket ? (
-              <>
-                {/* Badges Row */}
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className={`px-2 py-0.5 rounded text-[11px] font-semibold border ${statusBadgeClass(activeTicket.status)}`}>
-                    {activeTicket.status}
-                  </span>
-                  <span className={`px-2 py-0.5 rounded text-[11px] font-semibold border ${priorityBadgeClass(activeTicket.priority)}`}>
-                    Priority: {activeTicket.priority}
-                  </span>
-                  <span className={`px-2 py-0.5 rounded text-[11px] font-semibold border ${channelBadgeClass(activeTicket.source_channel)}`}>
-                    Channel: {activeTicket.source_channel}
-                  </span>
-                  <span
-                    className={`px-2 py-0.5 rounded text-[11px] font-semibold border ${
-                      activeTicket.customer_status === 'RESOLVED'
-                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                        : 'bg-amber-50 text-amber-800 border-amber-200'
-                    }`}
-                  >
-                    Customer: {activeTicket.customer_status}
-                  </span>
-                </div>
-
-                {/* Full Metadata Grid */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 rounded-lg border border-zinc-200 p-3.5 bg-zinc-50/50 text-xs">
-                  <div>
-                    <span className="text-[10px] uppercase tracking-wider text-zinc-500 block">Ticket ID</span>
-                    <span className="font-mono font-medium">{activeTicket.id}</span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] uppercase tracking-wider text-zinc-500 block">Category</span>
-                    <span>{activeTicket.category_name || '—'}</span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] uppercase tracking-wider text-zinc-500 block">Assigned To</span>
-                    <span>{activeTicket.assigned_to_name || 'Unassigned'}</span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] uppercase tracking-wider text-zinc-500 block">Linked Customer</span>
-                    <span>
-                      {activeTicket.linked_customer_company || activeTicket.linked_customer_name || '—'}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] uppercase tracking-wider text-zinc-500 block">Caller / Company</span>
-                    <span>
-                      {[activeTicket.customer_name, activeTicket.customer_company].filter(Boolean).join(' · ') || '—'}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] uppercase tracking-wider text-zinc-500 block">Phone / Email</span>
-                    <span className="break-all">
-                      {[activeTicket.customer_phone, activeTicket.customer_email].filter(Boolean).join(' · ') || '—'}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] uppercase tracking-wider text-zinc-500 block">Source Reference</span>
-                    <span className="font-mono break-all">{activeTicket.source_reference || '—'}</span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] uppercase tracking-wider text-zinc-500 block">External / ATM Ref</span>
-                    <span className="font-mono break-all">{activeTicket.external_customer_ref || '—'}</span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] uppercase tracking-wider text-zinc-500 block">Reported At</span>
-                    <span>{formatDateTime(activeTicket.reported_at)}</span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] uppercase tracking-wider text-zinc-500 block">Resolved At</span>
-                    <span>{formatDateTime(activeTicket.resolved_at)}</span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] uppercase tracking-wider text-zinc-500 block">Closed At</span>
-                    <span>{formatDateTime(activeTicket.closed_at)}</span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] uppercase tracking-wider text-zinc-500 block">Updated At</span>
-                    <span>{formatDateTime(activeTicket.updated_at)}</span>
-                  </div>
-                </div>
-
-                {/* Description */}
-                <div className="space-y-1.5">
-                  <h2 className="text-xs font-semibold text-zinc-900">Description &amp; Intake Details</h2>
-                  <pre className="whitespace-pre-wrap break-words font-sans text-xs text-zinc-800 bg-white border border-zinc-200 rounded-lg p-3 leading-relaxed">
-                    {activeTicket.description}
-                  </pre>
-                </div>
-
-                {/* Actions (RBAC gated) */}
-                {canManage && (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    {/* Update Status */}
-                    <div className="rounded-lg border border-zinc-200 p-3 space-y-2">
-                      <h3 className="text-xs font-semibold text-zinc-900">Update Status</h3>
-                      <Select
-                        aria-label="New ticket status"
-                        value={nextStatus}
-                        onChange={(e) => setNextStatusDraft(e.target.value)}
-                      >
-                        {STATUS_OPTIONS.map((s) => (
-                          <option key={s} value={s}>
-                            {s}
-                          </option>
-                        ))}
-                      </Select>
-                      <Input
-                        value={statusRemarks}
-                        onChange={(e) => setStatusRemarks(e.target.value)}
-                        placeholder="Remarks (optional)"
-                      />
-                      <Button
-                        type="button"
-                        size="sm"
-                        disabled={updateStatusMutation.isPending || !nextStatus}
-                        onClick={() => updateStatusMutation.mutate()}
-                      >
-                        Save Status
-                      </Button>
-                    </div>
-
-                    {/* Assign User */}
-                    <div className="rounded-lg border border-zinc-200 p-3 space-y-2">
-                      <h3 className="text-xs font-semibold text-zinc-900 flex items-center gap-1.5">
-                        <UserCheck className="w-3.5 h-3.5" /> Assign Engineer / Agent
-                      </h3>
-                      <Select
-                        aria-label="Assign user"
-                        value={assigneeId}
-                        onChange={(e) => setAssigneeDraft(e.target.value)}
-                      >
-                        <option value="">Select user...</option>
-                        {(usersQuery.data || []).map((u: User) => (
-                          <option key={u.id} value={u.id}>
-                            {u.name} ({u.role_type} · {u.level})
-                          </option>
-                        ))}
-                      </Select>
-                      <Input
-                        value={assignRemarks}
-                        onChange={(e) => setAssignRemarks(e.target.value)}
-                        placeholder="Assignment remarks (optional)"
-                      />
-                      <Button
-                        type="button"
-                        size="sm"
-                        disabled={assignMutation.isPending || !assigneeId}
-                        onClick={() => assignMutation.mutate()}
-                      >
-                        Assign Ticket
-                      </Button>
-                    </div>
-
-                    {/* Link Customer */}
-                    <div className="rounded-lg border border-zinc-200 p-3 space-y-2">
-                      <h3 className="text-xs font-semibold text-zinc-900 flex items-center gap-1.5">
-                        <Link2 className="w-3.5 h-3.5" /> Link Customer Master
-                      </h3>
-                      <Select
-                        aria-label="Select customer to link"
-                        value={linkCustomerId}
-                        onChange={(e) => setLinkCustomerDraft(e.target.value)}
-                      >
-                        <option value="">Select customer...</option>
-                        {(customersQuery.data || []).map((c: Customer) => (
-                          <option key={c.id} value={c.id}>
-                            {c.company ? `${c.company} (${c.name})` : c.name}
-                          </option>
-                        ))}
-                      </Select>
-                      <Input
-                        value={linkRemarks}
-                        onChange={(e) => setLinkRemarks(e.target.value)}
-                        placeholder="Linking remarks (optional)"
-                      />
-                      <Button
-                        type="button"
-                        size="sm"
-                        disabled={linkCustomerMutation.isPending || !linkCustomerId}
-                        onClick={() => linkCustomerMutation.mutate()}
-                      >
-                        Link Customer
-                      </Button>
-                    </div>
-
-                    {/* Add Note */}
-                    <div className="rounded-lg border border-zinc-200 p-3 space-y-2">
-                      <h3 className="text-xs font-semibold text-zinc-900 flex items-center gap-1.5">
-                        <MessageSquarePlus className="w-3.5 h-3.5" /> Add Note
-                      </h3>
-                      <textarea
-                        rows={2}
-                        value={noteText}
-                        onChange={(e) => setNoteText(e.target.value)}
-                        placeholder="Add internal follow-up note..."
-                        className="w-full rounded-none border-0 border-b border-zinc-300 bg-transparent px-1 py-1 text-xs focus:outline-hidden focus:border-zinc-900"
-                      />
-                      <Button
-                        type="button"
-                        size="sm"
-                        disabled={addNoteMutation.isPending || !noteText.trim()}
-                        onClick={() => addNoteMutation.mutate()}
-                      >
-                        Post Note
-                      </Button>
-                    </div>
-                  </div>
-                )}
-
-                {/* Attachments */}
-                <div className="space-y-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h2 className="text-xs font-semibold text-zinc-900 flex items-center gap-1.5">
-                      <Paperclip className="w-3.5 h-3.5" />
-                      Attachments ({activeTicket.attachments?.length || 0})
-                    </h2>
-                    {canManage && (
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="file"
-                          aria-label="Choose attachment file"
-                          onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
-                          className="text-[11px] file:mr-2 file:py-1 file:px-2 file:rounded file:border file:border-zinc-300 file:bg-zinc-50 file:text-[11px] file:cursor-pointer"
-                        />
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          disabled={!selectedFile || uploadAttachmentMutation.isPending}
-                          onClick={() => uploadAttachmentMutation.mutate()}
-                        >
-                          <Upload className="w-3 h-3 mr-1" />
-                          Upload
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                  {activeTicket.attachments && activeTicket.attachments.length > 0 ? (
-                    <ul className="divide-y divide-zinc-100 rounded-lg border border-zinc-200 bg-white">
-                      {activeTicket.attachments.map((att) => (
-                        <li
-                          key={att.id}
-                          className="px-3 py-2 flex items-center justify-between gap-2 text-xs"
-                        >
-                          <div className="min-w-0">
-                            <p className="font-medium text-zinc-900 truncate">{att.file_name}</p>
-                            <p className="text-[10px] text-zinc-500">
-                              {att.mime_type || 'file'} &middot; {formatBytes(att.file_size)} &middot;{' '}
-                              {formatDateTime(att.created_at)}
-                            </p>
-                          </div>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            className="h-7 px-2 text-[11px] shrink-0"
-                            onClick={() =>
-                              handleDownloadAttachment(activeTicket.id, att.id, att.file_name)
-                            }
-                          >
-                            <Download className="w-3 h-3 mr-1" />
-                            Download
-                          </Button>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="text-xs text-zinc-500">No attachments uploaded yet.</p>
-                  )}
-                </div>
-
-                {/* History Timeline */}
-                <div className="space-y-2">
-                  <h2 className="text-xs font-semibold text-zinc-900 flex items-center gap-1.5">
-                    <History className="w-3.5 h-3.5" />
-                    Activity &amp; History ({activeTicket.history?.length || 0})
-                  </h2>
-                  {activeTicket.history && activeTicket.history.length > 0 ? (
-                    <ol className="space-y-2 border-l-2 border-zinc-200 pl-3.5 ml-1">
-                      {activeTicket.history.map((h) => (
-                        <li key={h.id} className="text-xs space-y-0.5">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-semibold text-zinc-900">{h.action}</span>
-                            {(h.old_value || h.new_value) && (
-                              <span className="font-mono text-[10px] text-zinc-600 bg-zinc-100 px-1.5 py-0.5 rounded">
-                                {h.old_value || '—'} → {h.new_value || '—'}
-                              </span>
-                            )}
-                            <span className="text-[10px] text-zinc-500">
-                              {formatDateTime(h.created_at)}
-                            </span>
-                          </div>
-                          {h.remarks && <p className="text-zinc-700">{h.remarks}</p>}
-                          {h.user_name && (
-                            <p className="text-[10px] text-zinc-500">
-                              By {h.user_name}
-                              {h.user_role_type ? ` (${h.user_role_type})` : ''}
-                            </p>
-                          )}
-                        </li>
-                      ))}
-                    </ol>
-                  ) : (
-                    <p className="text-xs text-zinc-500">No history records found.</p>
-                  )}
-                </div>
-              </>
-            ) : null}
-          </div>
-
-          <div className="flex justify-end px-5 py-3 border-t border-zinc-200 bg-zinc-50 shrink-0">
-            <Button type="button" variant="outline" size="sm" onClick={closeTicketModal}>
-              Close
-            </Button>
-          </div>
-        </div>
-      </dialog>
     </div>
   )
 }

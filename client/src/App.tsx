@@ -23,6 +23,7 @@ import { ReportsEnginePage } from '@/pages/ReportsEnginePage'
 import { SitesAssetsPage } from '@/pages/SitesAssetsPage'
 import { ServiceRequestNewPage } from '@/pages/ServiceRequestNewPage'
 import { ServiceTicketsPage } from '@/pages/ServiceTicketsPage'
+import { ServiceTicketDetailPage } from '@/pages/ServiceTicketDetailPage'
 import { ApprovalsPage } from '@/pages/ApprovalsPage'
 import { AccessDeniedPage } from '@/pages/AccessDeniedPage'
 import { InventoryBinsFatPage } from '@/pages/inventory/InventoryBinsFatPage'
@@ -186,6 +187,14 @@ export default function App() {
               element={
                 <RequireServiceRequests>
                   <ServiceTicketsPage />
+                </RequireServiceRequests>
+              }
+            />
+            <Route
+              path="service-requests/tickets/:id"
+              element={
+                <RequireServiceRequests>
+                  <ServiceTicketDetailPage />
                 </RequireServiceRequests>
               }
             />

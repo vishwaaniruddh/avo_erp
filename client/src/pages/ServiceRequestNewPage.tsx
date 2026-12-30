@@ -608,7 +608,7 @@ export function ServiceRequestNewPage() {
               </div>
             </div>
             <div className="flex items-center gap-2 shrink-0">
-              <Link to={`/service-requests/tickets?search=${encodeURIComponent(createdTicket.ticket_number)}`}>
+              <Link to={`/service-requests/tickets/${createdTicket.id}`}>
                 <Button type="button" size="sm">
                   Open Ticket
                   <ArrowRight className="w-3.5 h-3.5 ml-1" />
@@ -1472,7 +1472,7 @@ export function ServiceRequestNewPage() {
                       {siteHistoryItems.map((t) => (
                         <Link
                           key={t.id}
-                          to={`/service-requests/tickets?search=${encodeURIComponent(t.ticket_number)}`}
+                          to={`/service-requests/tickets/${t.id}`}
                           className="block rounded-md border border-zinc-200 p-2 hover:border-zinc-900 hover:bg-zinc-50 transition-colors space-y-1"
                         >
                           <div className="flex items-center justify-between gap-2">

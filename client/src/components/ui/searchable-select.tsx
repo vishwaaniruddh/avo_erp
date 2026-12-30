@@ -518,6 +518,7 @@ export const SearchableSelect = React.forwardRef<HTMLSelectElement, SearchableSe
           createPortal(
             <div
               ref={panelRef}
+              data-select-portal="true"
               style={panelStyle}
               onKeyDown={handlePanelKeyDown}
               className="rounded-lg border border-zinc-200 bg-white text-zinc-900 shadow-2xl overflow-hidden"
@@ -617,7 +618,7 @@ export const SearchableSelect = React.forwardRef<HTMLSelectElement, SearchableSe
                 )}
               </div>
             </div>,
-            document.body
+            triggerRef.current?.closest('dialog[open]') ?? document.body
           )}
       </>
     )

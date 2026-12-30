@@ -466,8 +466,9 @@ export function Sidebar({
                       const Icon = item.icon
                       const isActive =
                         location.pathname === item.path ||
-                        (location.pathname === '/service-requests' &&
-                          item.path === '/service-requests/tickets')
+                        (item.path === '/service-requests/tickets' &&
+                          (location.pathname === '/service-requests' ||
+                            location.pathname.startsWith('/service-requests/tickets/')))
                       return (
                         <Link
                           key={item.path}
@@ -941,8 +942,9 @@ export function Sidebar({
                 const Icon = item.icon
                 const isActive =
                   location.pathname === item.path ||
-                  (location.pathname === '/service-requests' &&
-                    item.path === '/service-requests/tickets')
+                  (item.path === '/service-requests/tickets' &&
+                    (location.pathname === '/service-requests' ||
+                      location.pathname.startsWith('/service-requests/tickets/')))
                 return (
                   <Link
                     key={item.path}
