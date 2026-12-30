@@ -307,7 +307,7 @@ export function EnterpriseOverviewSection({ data, currencySymbol, isFetching, on
           <Card className="h-full border-slate-200 shadow-xs hover:border-rose-300 transition-colors">
             <CardHeader className="flex flex-row items-center justify-between pb-1.5">
               <CardTitle className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                Sites, Assets &amp; Temp Risk
+                Sites &amp; Assets
               </CardTitle>
               <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
                 <MapPin className="w-4 h-4" />
@@ -322,18 +322,18 @@ export function EnterpriseOverviewSection({ data, currencySymbol, isFetching, on
               </div>
               <div className="mt-1.5 flex items-center justify-between text-xs text-slate-600">
                 <span>
-                  <strong className={kpis.open_temp_sites > 0 ? 'text-amber-700' : 'text-slate-900'}>
-                    {kpis.open_temp_sites}
+                  <strong className="text-slate-900">
+                    {kpis.total_sites ?? kpis.active_sites}
                   </strong>{' '}
-                  Open Temp Sites
+                  Total Registered Sites
                 </span>
                 <Link to="/sites" className="text-blue-600 font-medium hover:underline inline-flex items-center">
                   Manage <ArrowUpRight className="w-3 h-3 ml-0.5" />
                 </Link>
               </div>
               <div className="mt-2.5 pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
-                <span>Emergency Cost Exposure</span>
-                <span className="font-semibold text-amber-700">{formatCurrency(kpis.temp_exposure_inr)}</span>
+                <span>Active Coverage Sites</span>
+                <span className="font-semibold text-emerald-700">{kpis.active_sites} Active</span>
               </div>
             </CardContent>
           </Card>

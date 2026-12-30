@@ -90,7 +90,7 @@ export function Sidebar({
   const isDashboardPath = location.pathname === '/dashboard'
   const isReportsPath = location.pathname.startsWith('/reports')
   const isApprovalsPath = location.pathname.startsWith('/approvals')
-  const isSitesPath = location.pathname.startsWith('/sites') || location.pathname.startsWith('/temp-sites')
+  const isSitesPath = location.pathname.startsWith('/sites')
   const isServiceRequestsPath = location.pathname.startsWith('/service-requests')
   const isUsersPath = ['/users', '/roles', '/permissions', '/access-scope'].some((p) =>
     location.pathname.startsWith(p)
@@ -394,8 +394,8 @@ export function Sidebar({
             <Link
               to="/sites"
               onClick={handleNavigateLink}
-              title="Sites, Assets & Temp Sites"
-              aria-label="Sites, Assets & Temp Sites"
+              title="Sites & Assets"
+              aria-label="Sites & Assets"
               className={`flex items-center px-2.5 py-2 rounded-md text-xs transition-all ${
                 isCollapsed ? 'md:justify-center md:px-0' : ''
               } ${
@@ -405,7 +405,7 @@ export function Sidebar({
               }`}
             >
               <Building className={`w-4 h-4 shrink-0 ${isCollapsed ? 'md:mr-0 mr-2' : 'mr-2'} ${isSitesPath ? 'text-white' : 'text-sky-400'}`} />
-              <span className={`truncate ${isCollapsed ? 'md:hidden' : ''}`}>Sites &amp; Temp Sites</span>
+              <span className={`truncate ${isCollapsed ? 'md:hidden' : ''}`}>Sites &amp; Assets</span>
             </Link>
           </div>
 

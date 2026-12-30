@@ -65,29 +65,4 @@ class SiteAssetController extends BaseController
         $atomic = !isset($body['atomic_rollback']) || (bool) $body['atomic_rollback'];
         $this->ok(SiteAssetService::bulkImportSites($rows, $filename, $actor, $atomic), 'Bulk site import processed');
     }
-
-    public function listTempSites(Request $request): void
-    {
-        $this->ok(SiteAssetService::listTempSites($request->getQueryParams()), 'Temp sites & ageing retrieved');
-    }
-
-    public function createTempSite(Request $request): void
-    {
-        $actor = $request->getUser() ?? ['id' => 1, 'name' => 'Admin', 'role' => 'admin'];
-        $this->created(SiteAssetService::createTempSite($request->getBody(), $actor), 'Emergency Temp Site created');
-    }
-
-    public function convertTempSite(Request $request): void
-    {
-        $id = (int) $request->param('id');
-        $actor = $request->getUser() ?? ['id' => 1, 'name' => 'Admin', 'role' => 'admin'];
-        $this->ok(SiteAssetService::convertTempSite($id, $request->getBody(), $actor), 'Temp Site converted to permanent site');
-    }
-
-    public function closeTempSite(Request $request): void
-    {
-        $id = (int) $request->param('id');
-        $actor = $request->getUser() ?? ['id' => 1, 'name' => 'Admin', 'role' => 'admin'];
-        $this->ok(SiteAssetService::closeTempSite($id, $request->getBody(), $actor), 'Temp Site closed with business justification');
-    }
 }

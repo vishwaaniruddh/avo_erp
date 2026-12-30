@@ -47,7 +47,6 @@ import type {
   HrLeaveEntry,
   SiteAsset,
   SiteEngineerMapping,
-  TempSiteRecord,
   EmailTemplate,
   Invoice,
   Order,
@@ -1385,35 +1384,6 @@ export const siteAssetApi = {
       failed_rows: number
       errors: { row: number; error: string }[]
     }>
-    return res.data!
-  },
-  listTempSites: async (params?: { page?: number; limit?: number; status?: string; bucket?: string; search?: string }) => {
-    const res = (await api.get('/temp-sites', { params })) as unknown as ApiResponse<
-      PaginatedResult<TempSiteRecord> & {
-        analytics: {
-          total_count: number
-          open_count: number
-          converted_count: number
-          conversion_yield_pct: number
-          bucket_8_15: number
-          bucket_16_plus: number
-          total_cost_to_serve: number
-          total_dues_collected: number
-        }
-      }
-    >
-    return res.data!
-  },
-  createTempSite: async (data: Partial<TempSiteRecord>) => {
-    const res = (await api.post('/temp-sites', data)) as unknown as ApiResponse<TempSiteRecord>
-    return res.data!
-  },
-  convertTempSite: async (id: number, data: { customer_id: number; site_code?: string; coverage_type?: string; po_number?: string }) => {
-    const res = (await api.post(`/temp-sites/${id}/convert`, data)) as unknown as ApiResponse<any>
-    return res.data!
-  },
-  closeTempSite: async (id: number, data: { closure_reason_code: string; dues_collected_inr?: number; closure_notes?: string }) => {
-    const res = (await api.post(`/temp-sites/${id}/close`, data)) as unknown as ApiResponse<any>
     return res.data!
   },
 }

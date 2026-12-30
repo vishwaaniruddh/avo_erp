@@ -63,14 +63,6 @@ class DashboardService
         ");
         $totalAssets = (int) (self::safeRow($pdo, "SELECT COUNT(*) AS count FROM site_assets")['count'] ?? 0);
 
-        $tempSummary = self::safeRow($pdo, "
-            SELECT
-                COUNT(*) AS open_temp_sites,
-                COALESCE(SUM(estimated_cost_to_serve_inr), 0) AS temp_exposure_inr
-            FROM temp_sites
-            WHERE UPPER(COALESCE(status, 'OPEN')) NOT IN ('CLOSED', 'CONVERTED')
-        ");
-
         $dispatchSummary = self::safeRow($pdo, "
             SELECT
                 COUNT(*) AS total_dispatches,
@@ -314,9 +306,8 @@ class DashboardService
                 'inventory_bin_units' => $binTotalUnits,
                 'active_customers' => $activeCustomers,
                 'active_sites' => (int) ($sitesSummary['active_sites'] ?? 0),
+                'total_sites' => (int) ($sitesSummary['total_sites'] ?? 0),
                 'total_assets' => $totalAssets,
-                'open_temp_sites' => (int) ($tempSummary['open_temp_sites'] ?? 0),
-                'temp_exposure_inr' => (float) ($tempSummary['temp_exposure_inr'] ?? 0),
                 'total_dispatches' => (int) ($dispatchSummary['total_dispatches'] ?? 0),
                 'delayed_dispatches' => (int) ($dispatchSummary['delayed_dispatches'] ?? 0),
                 'freight_billed_inr' => (float) ($freightSummary['freight_billed_inr'] ?? 0),

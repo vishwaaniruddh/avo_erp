@@ -1565,28 +1565,6 @@ export interface SiteEngineerMapping {
   is_active: number | boolean
 }
 
-export interface TempSiteRecord {
-  id: number
-  temp_site_code: string
-  customer_name: string
-  contact_person?: string | null
-  contact_phone?: string | null
-  address?: string | null
-  pincode?: string | null
-  branch_name?: string | null
-  reported_asset_model?: string | null
-  reported_serial?: string | null
-  reported_issue: string
-  status: string
-  elapsed_days: number
-  ageing_bucket: string
-  estimated_cost_to_serve_inr: number
-  dues_collected_inr: number
-  converted_site_id?: number | null
-  closure_reason_code?: string | null
-  opened_at: string
-}
-
 // ==========================================
 // MODULE 05 (SS3): APPROVAL ENGINE & DELEGATION
 // ==========================================
@@ -1678,9 +1656,8 @@ export interface DashboardMetrics {
     inventory_bin_units: number
     active_customers: number
     active_sites: number
+    total_sites?: number
     total_assets: number
-    open_temp_sites: number
-    temp_exposure_inr: number
     total_dispatches: number
     delayed_dispatches: number
     freight_billed_inr: number

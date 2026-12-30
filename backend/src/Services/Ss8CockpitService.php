@@ -156,13 +156,12 @@ class Ss8CockpitService
             SELECT COUNT(*) FROM warehouse_dispatches WHERE status <> 'Delivered' AND COALESCE(net_so_aging_days, 0) >= 7
         ")->fetchColumn();
         $ss3RedBreach = (int) $pdo->query("SELECT COUNT(*) FROM approval_requests WHERE status IN ('PENDING','ESCALATED') AND is_red_breach_7d = 1")->fetchColumn();
-        $tempCritical16d = (int) $pdo->query("SELECT COUNT(*) FROM temp_sites WHERE status = 'OPEN' AND DATEDIFF(NOW(), opened_at) >= 16")->fetchColumn();
-        $totalNonCompliance = count($agedHolds) + $agedDispatchesCount + $ss3RedBreach + $tempCritical16d;
+        $totalNonCompliance = count($agedHolds) + $agedDispatchesCount + $ss3RedBreach;
         $payloads['OW-01'] = [
             'headline_value' => $totalNonCompliance,
             'unit_type' => 'number',
             'status' => $totalNonCompliance > 0 ? 'breach' : 'on_track',
-            'subtitle' => "{$agedDispatchesCount} dispatches >=7d · {$ss3RedBreach} SS3 7d breach · {$tempCritical16d} TempSites >=16d",
+            'subtitle' => "{$agedDispatchesCount} dispatches >=7d · {$ss3RedBreach} SS3 7d breach",
             'drill_url' => $ss3RedBreach > 0 ? '/approvals' : '/reports?code=RPT_COMM_HOLD_ORDERS',
             'items' => array_map(fn($r) => [
                 'title' => $r['ref'] . ' · ' . $r['label'],

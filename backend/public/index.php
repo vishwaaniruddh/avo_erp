@@ -244,7 +244,7 @@ $router->get('/api/ss8/dispatch-logs', [Ss8Controller::class, 'getDispatchLogs']
 $router->get('/api/ss8/whatsapp-briefing', [Ss8Controller::class, 'getWhatsAppBriefing'], $authAndRbac);
 $router->post('/api/ss8/whatsapp-briefing/send', [Ss8Controller::class, 'sendWhatsAppBriefing'], $authAndRbac);
 
-// Module 01: Customer Sites, Multi-Asset Matrix, Engineer Mapping, Bulk Import & Temp Sites
+// Module 01: Customer Sites, Multi-Asset Matrix, Engineer Mapping & Bulk Import
 $router->get('/api/sites/form-metadata', [SiteAssetController::class, 'formMetadata'], $authAndRbac);
 $router->get('/api/sites/lookup-atm', [SiteAssetController::class, 'lookupAtm'], $authAndRbac);
 $router->get('/api/sites', [SiteAssetController::class, 'listSites'], $authAndRbac);
@@ -254,10 +254,6 @@ $router->get('/api/sites/{id}', [SiteAssetController::class, 'getSite'], $authAn
 $router->post('/api/sites/{id}/toggle-active', [SiteAssetController::class, 'toggleSiteStatus'], $authAndRbac);
 $router->post('/api/sites/{id}/assets', [SiteAssetController::class, 'addAsset'], $authAndRbac);
 $router->post('/api/sites/{id}/engineers', [SiteAssetController::class, 'assignEngineer'], $authAndRbac);
-$router->get('/api/temp-sites', [SiteAssetController::class, 'listTempSites'], $authAndRbac);
-$router->post('/api/temp-sites', [SiteAssetController::class, 'createTempSite'], $authAndRbac);
-$router->post('/api/temp-sites/{id}/convert', [SiteAssetController::class, 'convertTempSite'], $authAndRbac);
-$router->post('/api/temp-sites/{id}/close', [SiteAssetController::class, 'closeTempSite'], $authAndRbac);
 
 // Module 05 (SS3): Universal Approval Engine, 12 Delegation Chains, HR Leave Gate & Escalation
 $router->get('/api/approvals', [ApprovalController::class, 'listInbox'], $authAndRbac);

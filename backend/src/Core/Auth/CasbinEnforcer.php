@@ -169,7 +169,7 @@ class CasbinEnforcer
             return $roleType === 'Admin' || ($roleType === 'Executive' && $level === 'L3');
         }
 
-        if (preg_match('#^/api/(sites|temp-sites)#', $path)) {
+        if (preg_match('#^/api/sites#', $path)) {
             if ($method === 'GET') {
                 return in_array($roleType, ['Executive', 'Admin', 'Sales', 'Service Desk', 'Service Field', 'Operations/Warehouse', 'Project', 'Finance'], true);
             }

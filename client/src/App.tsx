@@ -170,7 +170,6 @@ export default function App() {
             <Route path="reports" element={<ReportsEnginePage />} />
             <Route path="approvals" element={<ApprovalsPage />} />
             <Route path="sites" element={<SitesAssetsPage />} />
-            <Route path="temp-sites" element={<SitesAssetsPage />} />
 
             {/* Service Request (New Call Log + Multi-Channel Tickets) */}
             <Route path="service-requests" element={<Navigate to="/service-requests/tickets" replace />} />
