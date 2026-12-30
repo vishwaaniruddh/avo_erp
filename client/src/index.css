@@ -168,3 +168,15 @@ select.bg-slate-800 option {
     margin: auto;
   }
 }
+
+/* Native modal dialog backdrop & scroll containment */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.45);
+  backdrop-filter: blur(2px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}

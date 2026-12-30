@@ -1770,3 +1770,109 @@ export interface DashboardMetrics {
   low_stock_items: Product[]
   generated_at?: string
 }
+
+// =============================================================================
+// MULTI-CHANNEL SERVICE REQUESTS & SERVICE TICKETS
+// =============================================================================
+
+export type ServiceTicketChannel = 'WEB' | 'IVR' | 'WHATSAPP' | 'EMAIL' | 'IOT_SCADA'
+export type ServiceTicketPriority = 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT'
+export type ServiceTicketStatus =
+  | 'NEW'
+  | 'ASSIGNED'
+  | 'IN_PROGRESS'
+  | 'ON_HOLD'
+  | 'RESOLVED'
+  | 'CLOSED'
+  | 'REOPENED'
+export type ServiceCustomerStatus = 'RESOLVED' | 'UNRESOLVED'
+
+export interface ServiceCategory {
+  id: number
+  parent_id?: number | null
+  name: string
+  description?: string | null
+  is_active: number | boolean
+  created_at?: string
+  updated_at?: string
+}
+
+export interface ServiceTicketHistoryItem {
+  id: number
+  ticket_id: number
+  user_id?: number | null
+  user_name?: string | null
+  user_role_type?: string | null
+  action: string
+  old_value?: string | null
+  new_value?: string | null
+  remarks?: string | null
+  created_at: string
+}
+
+export interface ServiceTicketAttachmentItem {
+  id: number
+  ticket_id: number
+  file_name: string
+  file_path: string
+  mime_type?: string | null
+  file_size?: number | null
+  uploaded_by?: number | null
+  uploaded_by_name?: string | null
+  created_at: string
+}
+
+export interface ServiceTicket {
+  id: number
+  ticket_number: string
+  customer_id?: number | null
+  category_id?: number | null
+  category_name?: string | null
+  customer_status: ServiceCustomerStatus
+  external_customer_ref?: string | null
+  source_reference?: string | null
+  customer_name?: string | null
+  customer_phone?: string | null
+  customer_email?: string | null
+  customer_company?: string | null
+  linked_customer_name?: string | null
+  linked_customer_company?: string | null
+  linked_customer_email?: string | null
+  linked_customer_phone?: string | null
+  source_channel: ServiceTicketChannel
+  subject: string
+  description: string
+  priority: ServiceTicketPriority
+  status: ServiceTicketStatus
+  assigned_to?: number | null
+  assigned_to_name?: string | null
+  reported_at?: string | null
+  resolved_at?: string | null
+  closed_at?: string | null
+  created_at: string
+  updated_at: string
+  history?: ServiceTicketHistoryItem[]
+  attachments?: ServiceTicketAttachmentItem[]
+}
+
+export interface ServiceTicketListResponse {
+  items: ServiceTicket[]
+  page: number
+  limit: number
+  pagination: PaginationMeta
+}
+
+export interface CreateServiceTicketPayload {
+  source_channel: ServiceTicketChannel
+  source_reference?: string
+  external_customer_ref?: string
+  category_id?: number
+  customer_name?: string
+  customer_phone?: string
+  customer_email?: string
+  customer_company?: string
+  tax_number?: string
+  subject: string
+  description: string
+  priority?: ServiceTicketPriority
+}

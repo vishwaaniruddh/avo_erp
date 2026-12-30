@@ -21,6 +21,8 @@ import { Invoices } from '@/pages/Invoices'
 import { Dashboard } from '@/pages/Dashboard'
 import { ReportsEnginePage } from '@/pages/ReportsEnginePage'
 import { SitesAssetsPage } from '@/pages/SitesAssetsPage'
+import { ServiceRequestNewPage } from '@/pages/ServiceRequestNewPage'
+import { ServiceTicketsPage } from '@/pages/ServiceTicketsPage'
 import { ApprovalsPage } from '@/pages/ApprovalsPage'
 import { AccessDeniedPage } from '@/pages/AccessDeniedPage'
 import { InventoryBinsFatPage } from '@/pages/inventory/InventoryBinsFatPage'
@@ -111,6 +113,32 @@ function RequireInvoices({ children }: { children: React.ReactNode }) {
   return <>{children}</>
 }
 
+function RequireServiceRequests({ children }: { children: React.ReactNode }) {
+  const { canAccessServiceRequests } = useAuthStore()
+  if (!canAccessServiceRequests()) {
+    return (
+      <AccessDeniedPage
+        moduleName="Service Requests & Tickets"
+        requiredRole="Service Desk / Service Field / Repair / Sales / Operations / Project / Finance / Executive"
+      />
+    )
+  }
+  return <>{children}</>
+}
+
+function RequireServiceRequestCreate({ children }: { children: React.ReactNode }) {
+  const { canManageServiceRequests } = useAuthStore()
+  if (!canManageServiceRequests()) {
+    return (
+      <AccessDeniedPage
+        moduleName="New Service Request"
+        requiredRole="Service Desk / Service Field / Repair / Sales / Operations / Project / Executive"
+      />
+    )
+  }
+  return <>{children}</>
+}
+
 // Landing Redirect to Enterprise Overview Dashboard
 function AppIndexRedirect() {
   const { user } = useAuthStore()
@@ -142,6 +170,25 @@ export default function App() {
             <Route path="approvals" element={<ApprovalsPage />} />
             <Route path="sites" element={<SitesAssetsPage />} />
             <Route path="temp-sites" element={<SitesAssetsPage />} />
+
+            {/* Service Request (New Call Log + Multi-Channel Tickets) */}
+            <Route path="service-requests" element={<Navigate to="/service-requests/tickets" replace />} />
+            <Route
+              path="service-requests/new"
+              element={
+                <RequireServiceRequestCreate>
+                  <ServiceRequestNewPage />
+                </RequireServiceRequestCreate>
+              }
+            />
+            <Route
+              path="service-requests/tickets"
+              element={
+                <RequireServiceRequests>
+                  <ServiceTicketsPage />
+                </RequireServiceRequests>
+              }
+            />
 
             {/* Superadmin - Users & Access */}
             <Route

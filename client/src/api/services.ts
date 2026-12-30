@@ -6,6 +6,7 @@ import type {
   CityMaster,
   CountryMaster,
   CourierMaster,
+  CreateServiceTicketPayload,
   Customer,
   DashboardMetrics,
   EffectiveScope,
@@ -71,6 +72,11 @@ import type {
   SalesQuotation,
   SalesVisit,
   ScrapRecord,
+  ServiceCategory,
+  ServiceTicket,
+  ServiceTicketAttachmentItem,
+  ServiceTicketHistoryItem,
+  ServiceTicketListResponse,
   SiRfpCluster,
   SiteSettings,
   StateMaster,
@@ -1471,5 +1477,85 @@ export const approvalApi = {
   saveLeave: async (data: { user_id: number; delegate_user_id?: number; leave_from: string; leave_to: string; leave_type: string }) => {
     const res = (await api.post('/approvals/leaves', data)) as unknown as ApiResponse<HrLeaveEntry>
     return res.data!
+  },
+}
+
+export const serviceTicketApi = {
+  list: async (params?: {
+    page?: number
+    limit?: number
+    status?: string
+    source_channel?: string
+    customer_status?: string
+    priority?: string
+    assigned_to?: number | string
+    category_id?: number | string
+    search?: string
+  }) => {
+    const res = (await api.get('/service-tickets', { params })) as unknown as ApiResponse<ServiceTicketListResponse>
+    return res.data!
+  },
+  unresolved: async () => {
+    const res = (await api.get('/service-tickets/unresolved')) as unknown as ApiResponse<ServiceTicket[]>
+    return res.data || []
+  },
+  getById: async (id: number) => {
+    const res = (await api.get(`/service-tickets/${id}`)) as unknown as ApiResponse<ServiceTicket>
+    return res.data!
+  },
+  getHistory: async (id: number) => {
+    const res = (await api.get(`/service-tickets/${id}/history`)) as unknown as ApiResponse<ServiceTicketHistoryItem[]>
+    return res.data || []
+  },
+  create: async (payload: CreateServiceTicketPayload) => {
+    const res = (await api.post('/service-tickets', payload)) as unknown as ApiResponse<ServiceTicket>
+    return { ticket: res.data!, message: res.message, status: res.status }
+  },
+  linkCustomer: async (id: number, customer_id: number, remarks?: string) => {
+    const res = (await api.post(`/service-tickets/${id}/link-customer`, {
+      customer_id,
+      remarks,
+    })) as unknown as ApiResponse<ServiceTicket>
+    return res.data!
+  },
+  assign: async (id: number, assigned_to: number, remarks?: string) => {
+    const res = (await api.post(`/service-tickets/${id}/assign`, {
+      assigned_to,
+      remarks,
+    })) as unknown as ApiResponse<ServiceTicket>
+    return res.data!
+  },
+  updateStatus: async (id: number, status: string, remarks?: string) => {
+    const res = (await api.patch(`/service-tickets/${id}/status`, {
+      status,
+      remarks,
+    })) as unknown as ApiResponse<ServiceTicket>
+    return res.data!
+  },
+  addNote: async (id: number, remarks: string) => {
+    const res = (await api.post(`/service-tickets/${id}/notes`, {
+      remarks,
+    })) as unknown as ApiResponse<ServiceTicket>
+    return res.data!
+  },
+  uploadAttachment: async (id: number, file: File) => {
+    const formData = new FormData()
+    formData.append('file', file)
+    const res = (await api.post(`/service-tickets/${id}/attachments`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })) as unknown as ApiResponse<ServiceTicketAttachmentItem>
+    return res.data!
+  },
+  downloadAttachmentBlob: async (id: number, attachmentId: number) => {
+    const response = await api.get(`/service-tickets/${id}/attachments/${attachmentId}/download`, {
+      responseType: 'blob',
+    })
+    return response as unknown as Blob
+  },
+  listCategories: async (activeOnly = false) => {
+    const res = (await api.get('/service-categories', {
+      params: activeOnly ? { active_only: '1' } : undefined,
+    })) as unknown as ApiResponse<ServiceCategory[]>
+    return res.data || []
   },
 }
